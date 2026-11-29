@@ -8,7 +8,7 @@ import { saveFile } from '../../lib/saveFile';
 import { useAppStore } from '../../store/useAppStore';
 
 /** loadRaw が読み出すテーブルの数 */
-const RAW_TABLES = 5;
+const RAW_TABLES = 6;
 
 /**
  * 起動時にデータを読み込めなかったときの画面。
@@ -42,7 +42,7 @@ export function RescueScreen({ message }: { message: string }) {
     // ここまで await を挟まない（共有シートのため）
     if (!raw) return;
     const now = Date.now();
-    const json = JSON.stringify(createBackup(raw.transactions, raw.rules, raw.imports, { lastImportAt: raw.meta.lastImportAt }, raw.dismissed, raw.recurringChoices, now));
+    const json = JSON.stringify(createBackup(raw.transactions, raw.rules, raw.imports, raw.meta, raw.dismissed, raw.recurringChoices, raw.specialFlags, now));
     const file = new File([json], backupFileName(new Date(now)), { type: 'application/json' });
     setNote(null);
     void saveFile(file).then(

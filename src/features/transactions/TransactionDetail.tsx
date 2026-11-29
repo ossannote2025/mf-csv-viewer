@@ -5,12 +5,13 @@ import { formatDateFull } from '../../lib/date';
 import type { RuleConditions, Transaction } from '../../lib/types';
 import { useAppStore } from '../../store/useAppStore';
 import { CreateRuleButtons } from './CreateRuleButtons';
+import { SpecialSection } from '../special/SpecialSection';
 
 interface Props {
   t: Transaction | null;
   onClose: () => void;
-  /** 「この明細から除外ルールを作る」を押したとき */
-  onCreateRule: (cond: RuleConditions, name: string) => void;
+  /** 「この明細から除外ルールを作る」を押したとき（渡さなければ、ルールを作るボタンを出さない） */
+  onCreateRule?: (cond: RuleConditions, name: string) => void;
 }
 
 export function TransactionDetail({ t, onClose, onCreateRule }: Props) {
@@ -42,6 +43,7 @@ export function TransactionDetail({ t, onClose, onCreateRule }: Props) {
           </ul>
         </div>
       ) : null}
+      <SpecialSection key={t.id} t={t} />
       <dl className="mt-3 divide-y divide-line text-sm">
         {rows.map(([k, v]) => (
           <div key={k} className="flex min-h-11 items-center justify-between gap-4 py-2">
@@ -50,10 +52,12 @@ export function TransactionDetail({ t, onClose, onCreateRule }: Props) {
           </div>
         ))}
       </dl>
-      <div className="mt-4 border-t border-line pt-3">
-        <p className="mb-2 text-sm font-bold">この明細から除外ルールを作る</p>
-        <CreateRuleButtons t={t} onCreateRule={onCreateRule} />
-      </div>
+      {onCreateRule && (
+        <div className="mt-4 border-t border-line pt-3">
+          <p className="mb-2 text-sm font-bold">この明細から除外ルールを作る</p>
+          <CreateRuleButtons t={t} onCreateRule={onCreateRule} />
+        </div>
+      )}
     </Sheet>
   );
 }

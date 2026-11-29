@@ -89,3 +89,14 @@ export interface DismissedCandidate {
   label: string;
   dismissedAt: number;
 }
+
+/**
+ * 特別費の印（0.12.0。DB version 4・バックアップ形式 4）。明細の ID ごとに1件。
+ * special が true なら特別費、false なら「特別費にしない」（候補に出さない）
+ */
+export interface SpecialFlag {
+  /** 明細の ID */
+  id: string;
+  special: boolean;
+  decidedAt: number;
+}

@@ -3,7 +3,8 @@ import { sortByDateDesc } from '../lib/aggregate';
 import { EMPTY_FILTER, type TransactionFilter } from '../lib/filter';
 import { importCsvBytes, summarize, type FileImportResult, type ImportSummary } from '../lib/importer';
 import { computeExclusions } from '../lib/rules';
-import type { DismissedCandidate, ExclusionMap, ExclusionRule, ImportRecord, RecurringChoice, Transaction } from '../lib/types';
+import type { DismissedCandidate, ExclusionMap, ExclusionRule, ImportRecord, RecurringChoice, SpecialFlag, Transaction } from '../lib/types';
+import { DEFAULT_SPECIAL_SETTINGS, readSpecialSettings, splitFlags, type SpecialSettings } from '../lib/special';
 import { candidateKeys, countNewCandidates, EMPTY_DOUBLE_COUNT, findDoubleCounts, type DoubleCountResult } from '../lib/doubleCount';
 import * as repo from '../db/repo';
 import type { RangePreset } from '../lib/series';
@@ -14,6 +15,7 @@ import { countInSpans, findMissing, looksLikeDeletedInSource, type DateSpan } fr
 
 export type Tab = 'transactions' | 'charts' | 'summary' | 'settings';
 export type ChartView = 'breakdown' | 'trend' | 'category';
+export type SummaryMode = 'month' | 'year' | 'recurring' | 'special';
 
 export interface ImportProgress {
   /** read: ファイルの読み込み・解析中、save: 保存中 */
@@ -50,11 +52,20 @@ interface AppState {
   dismissed: DismissedCandidate[];
   /** 固定費の候補の選択（0.10.0） */
   recurringChoices: RecurringChoice[];
+  /** 特別費の印（0.12.0） */
+  specialFlags: SpecialFlag[];
+  /** 特別費にした明細の ID（除外されたものも含む。集計では除外を優先する） */
+  special: Set<string>;
+  /** 「特別費にしない」とした明細の ID（候補に出さない） */
+  notSpecial: Set<string>;
+  specialSettings: SpecialSettings;
+  /** 推移グラフで特別費を含めるか */
+  trendSpecial: 'include' | 'exclude';
   /** 二重計上の候補（明細・ルール・dismissed が変わるたびに計算し直す） */
   doubleCount: DoubleCountResult;
   /** 二重計上の候補の一覧を開いているか（ym を指定するとその月の候補だけ） */
   doubleCountSheet: { ym?: string } | null;
-  meta: { lastImportAt?: number; lastBackupAt?: number };
+  meta: { lastImportAt?: number; lastBackupAt?: number; specialThreshold?: number; specialYears?: number };
   /** 取り込み履歴（バックアップに含める） */
   imports: ImportRecord[];
   persisted: boolean | null;
@@ -64,7 +75,7 @@ interface AppState {
   /** 集計タブ・グラフタブで選択中の月 */
   summaryYm?: string;
   chartView: ChartView;
-  summaryMode: 'month' | 'year' | 'recurring';
+  summaryMode: SummaryMode;
   /** 年間レポートで選択中の年 */
   reportYear?: string;
   /** グラフの期間（既定は直近12か月） */
@@ -86,7 +97,11 @@ interface AppState {
   showTransactions: (filter: Partial<TransactionFilter>) => void;
   setSummaryYm: (ym: string) => void;
   setChartView: (v: ChartView) => void;
-  setSummaryMode: (m: 'month' | 'year' | 'recurring') => void;
+  setSummaryMode: (m: SummaryMode) => void;
+  setTrendSpecial: (v: 'include' | 'exclude') => void;
+  /** 明細に特別費の印を付ける（true：特別費、false：特別費にしない、null：印を外す） */
+  setSpecial: (ids: string[], value: boolean | null) => Promise<void>;
+  setSpecialSettings: (patch: Partial<SpecialSettings>) => Promise<void>;
   setReportYear: (y: string) => void;
   setChartRange: (r: RangePreset) => void;
   openReport: (ym: string) => void;
@@ -124,6 +139,10 @@ function withExclusions(transactions: Transaction[], rules: ExclusionRule[], dis
   return { transactions, rules, excluded, dismissed, doubleCount: findDoubleCounts(transactions, excluded, dismissed) };
 }
 
+function withSpecial(specialFlags: SpecialFlag[]) {
+  return { specialFlags, ...splitFlags(specialFlags) };
+}
+
 function errorMessage(e: unknown): string {
   return e instanceof Error ? e.message : String(e);
 }
@@ -135,6 +154,11 @@ export const useAppStore = create<AppState>((set, get) => ({
   excluded: new Map(),
   dismissed: [],
   recurringChoices: [],
+  specialFlags: [],
+  special: new Set(),
+  notSpecial: new Set(),
+  specialSettings: DEFAULT_SPECIAL_SETTINGS,
+  trendSpecial: 'include',
   doubleCount: EMPTY_DOUBLE_COUNT,
   doubleCountSheet: null,
   meta: {},
@@ -153,7 +177,7 @@ export const useAppStore = create<AppState>((set, get) => ({
   init: async () => {
     try {
       const data = await repo.loadAll();
-      set({ status: 'ready', loadError: undefined, meta: data.meta, imports: data.imports, recurringChoices: data.recurringChoices, ...withExclusions(sortByDateDesc(data.transactions), data.rules, data.dismissed) });
+      set({ status: 'ready', loadError: undefined, meta: data.meta, imports: data.imports, recurringChoices: data.recurringChoices, ...withSpecial(data.specialFlags), specialSettings: readSpecialSettings(data.meta), ...withExclusions(sortByDateDesc(data.transactions), data.rules, data.dismissed) });
       if (data.transactions.length > 0) set({ tab: 'transactions' });
       repo.requestPersistence().then((persisted) => set({ persisted }));
     } catch (e) {
@@ -177,6 +201,26 @@ export const useAppStore = create<AppState>((set, get) => ({
   setSummaryYm: (ym) => set({ summaryYm: ym }),
   setChartView: (chartView) => set({ chartView }),
   setSummaryMode: (summaryMode) => set({ summaryMode }),
+  setTrendSpecial: (trendSpecial) => set({ trendSpecial }),
+
+  setSpecial: async (ids, value) => {
+    if (ids.length === 0) return;
+    const now = Date.now();
+    const items = ids.map((id): SpecialFlag => ({ id, special: value === true, decidedAt: now }));
+    if (value === null) await repo.removeSpecialFlags(ids);
+    else await repo.putSpecialFlags(items);
+    set((s) => {
+      const k = new Set(ids);
+      const rest = s.specialFlags.filter((f) => !k.has(f.id));
+      return withSpecial(value === null ? rest : [...rest, ...items]);
+    });
+  },
+
+  setSpecialSettings: async (patch) => {
+    const next = { ...get().specialSettings, ...patch };
+    await Promise.all([repo.setMeta('specialThreshold', next.threshold), repo.setMeta('specialYears', next.years)]);
+    set((s) => ({ specialSettings: next, meta: { ...s.meta, specialThreshold: next.threshold, specialYears: next.years } }));
+  },
   setReportYear: (reportYear) => set({ reportYear }),
   setChartRange: (chartRange) => set({ chartRange }),
   openReport: (reportYm) => set({ reportYm }),
@@ -334,13 +378,14 @@ export const useAppStore = create<AppState>((set, get) => ({
   deleteAll: async () => {
     await repo.deleteAllData();
     const data = await repo.loadAll();
-    set({ meta: {}, imports: [], recurringChoices: [], filter: EMPTY_FILTER, summaryYm: undefined, doubleCountSheet: null, missingReview: null, reportYm: null, ...withExclusions([], data.rules, []) });
+    set({ meta: {}, imports: [], recurringChoices: [], ...withSpecial([]), specialSettings: DEFAULT_SPECIAL_SETTINGS, filter: EMPTY_FILTER, summaryYm: undefined, doubleCountSheet: null, missingReview: null, reportYm: null, ...withExclusions([], data.rules, []) });
   },
 
   deleteSample: async () => {
     await repo.deleteSampleData();
     set((s) => ({
       imports: s.imports.filter((r) => !isSampleImport(r)),
+      ...withSpecial(s.specialFlags.filter((f) => !isSampleId(f.id))),
       // サンプルの月・明細を指したままにならないように、表示の状態を戻す
       filter: { ...EMPTY_FILTER, showExcluded: s.filter.showExcluded },
       summaryYm: undefined,
@@ -353,9 +398,9 @@ export const useAppStore = create<AppState>((set, get) => ({
 
   exportBackup: async () => {
     // 共有シートはタップ直後に呼ぶ必要があるため、ここまで await を挟まない
-    const { transactions, rules, meta, imports, dismissed, recurringChoices } = get();
+    const { transactions, rules, meta, imports, dismissed, recurringChoices, specialFlags } = get();
     const now = Date.now();
-    const json = JSON.stringify(createBackup(transactions, rules, imports, meta, dismissed, recurringChoices, now));
+    const json = JSON.stringify(createBackup(transactions, rules, imports, meta, dismissed, recurringChoices, specialFlags, now));
     const name = backupFileName(new Date(now));
     const file = new File([json], name, { type: 'application/json' });
 
@@ -374,6 +419,8 @@ export const useAppStore = create<AppState>((set, get) => ({
       meta: loaded.meta,
       imports: loaded.imports,
       recurringChoices: loaded.recurringChoices,
+      ...withSpecial(loaded.specialFlags),
+      specialSettings: readSpecialSettings(loaded.meta),
       filter: EMPTY_FILTER,
       summaryYm: undefined,
       doubleCountSheet: null,

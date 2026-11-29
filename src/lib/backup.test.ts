@@ -14,10 +14,11 @@ const rule: ExclusionRule = {
 };
 
 const choice = { key: '架空モバイル', choice: 'fixed' as const, label: '架空モバイル', decidedAt: 2 };
+const flag = { id: 'A1', special: true, decidedAt: 4 };
 
 describe('バックアップ', () => {
   it('書き出したものをそのまま読み込める（往復）', () => {
-    const b = createBackup([tx], [...BUILTIN_RULES, rule], [{ seq: 3, fileName: 'a.csv', importedAt: 1, rowCount: 1, added: 1, updated: 0 }], { lastImportAt: 5 }, [dismissed], [choice], 99);
+    const b = createBackup([tx], [...BUILTIN_RULES, rule], [{ seq: 3, fileName: 'a.csv', importedAt: 1, rowCount: 1, added: 1, updated: 0 }], { lastImportAt: 5, specialThreshold: 50000, specialYears: 2 }, [dismissed], [choice], [flag], 99);
     const restored = parseBackup(JSON.stringify(b));
     expect(restored.transactions).toEqual([tx]);
     expect(restored.rules.find((r) => r.id === 'r1')).toEqual(rule);
@@ -27,7 +28,20 @@ describe('バックアップ', () => {
     expect(restored.exportedAt).toBe(99);
     expect(restored.dismissed).toEqual([dismissed]);
     expect(restored.recurringChoices).toEqual([choice]);
-    expect(restored.format).toBe(3);
+    expect(restored.specialFlags).toEqual([flag]);
+    expect(restored.meta).toMatchObject({ specialThreshold: 50000, specialYears: 2 });
+    expect(restored.format).toBe(4);
+  });
+
+  it('形式3（特別費の印がない）のバックアップも読める。特別費の印・設定の壊れた項目は読み飛ばす', () => {
+    const old = { app: 'mf-csv-viewer', format: 3, exportedAt: 1, transactions: [tx], rules: [rule], imports: [], meta: {}, dismissed: [], recurringChoices: [choice] };
+    const r = parseBackup(JSON.stringify(old));
+    expect(r.specialFlags).toEqual([]);
+    expect(r.meta.specialThreshold).toBeUndefined();
+    const b = { ...old, format: 4, meta: { specialThreshold: -1, specialYears: 2.5 }, specialFlags: [{ id: '' , special: true }, 'x', { id: 'a', special: 'yes' }, { id: 'b', special: false }] };
+    const r2 = parseBackup(JSON.stringify(b));
+    expect(r2.specialFlags).toEqual([{ id: 'b', special: false, decidedAt: 0 }]);
+    expect(r2.meta).toEqual({ lastImportAt: undefined, specialThreshold: undefined, specialYears: undefined });
   });
 
   it('形式2（固定費の選択がない）のバックアップも読める。固定費の選択の壊れた項目は読み飛ばす', () => {
@@ -45,7 +59,7 @@ describe('バックアップ', () => {
   });
 
   it('「二重ではない」の記録の壊れた項目は読み飛ばす', () => {
-    const b = { ...createBackup([tx], [rule], [], {}, [], [], 1), dismissed: [{ key: '' }, 'x', { key: 'd|a|b', kind: 'duplicate' }] };
+    const b = { ...createBackup([tx], [rule], [], {}, [], [], [], 1), dismissed: [{ key: '' }, 'x', { key: 'd|a|b', kind: 'duplicate' }] };
     expect(parseBackup(JSON.stringify(b)).dismissed).toEqual([{ key: 'd|a|b', kind: 'duplicate', label: '', dismissedAt: 0 }]);
   });
 
@@ -53,7 +67,7 @@ describe('バックアップ', () => {
     expect(() => parseBackup('not json')).toThrow(BackupError);
     expect(() => parseBackup('{"app":"other"}')).toThrow('このアプリのバックアップファイルではありません');
     expect(() => parseBackup(JSON.stringify({ app: 'mf-csv-viewer', format: 999, transactions: [], rules: [] }))).toThrow('新しいバージョン');
-    const broken = JSON.parse(JSON.stringify(createBackup([tx], [], [], {}, [], [])));
+    const broken = JSON.parse(JSON.stringify(createBackup([tx], [], [], {}, [], [], [])));
     broken.transactions[0].amount = 'abc';
     expect(() => parseBackup(JSON.stringify(broken))).toThrow('1件目の「金額」');
   });
@@ -128,7 +142,7 @@ describe('形の崩れた明細を整える', () => {
 
   it('整えた明細は、バックアップとして書き出して読み戻せる', () => {
     const repaired = repairTransactions([{ id: 'B1', date: '2025-08-02', amount: -500 }]).transactions;
-    const json = JSON.stringify(createBackup(repaired, [...BUILTIN_RULES], [], {}, [], [], 1));
+    const json = JSON.stringify(createBackup(repaired, [...BUILTIN_RULES], [], {}, [], [], [], 1));
     expect(parseBackup(json).transactions).toEqual(repaired);
   });
 });

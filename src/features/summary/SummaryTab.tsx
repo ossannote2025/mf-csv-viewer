@@ -3,6 +3,7 @@ import { Amount } from '../../components/Amount';
 import { Segmented } from '../../components/Chips';
 import { YearReport } from './YearReport';
 import { RecurringView } from './RecurringView';
+import { SpecialView } from '../special/SpecialView';
 import { ChangeText } from '../../components/ChangeText';
 import { MonthPicker } from '../../components/MonthPicker';
 import { PeriodSwipeArea } from '../../components/PeriodSwipeArea';
@@ -30,13 +31,14 @@ export function SummaryTab() {
           tone="onHeader"
           options={[
             { value: 'month', label: '月次' },
-            { value: 'year', label: '年間レポート' },
+            { value: 'year', label: '年間' },
             { value: 'recurring', label: '固定費' },
+            { value: 'special', label: '特別費' },
           ]}
         />
       }
     >
-      {mode === 'month' ? <MonthlyReport /> : mode === 'year' ? <YearReport /> : <RecurringView />}
+      {mode === 'month' ? <MonthlyReport /> : mode === 'year' ? <YearReport /> : mode === 'recurring' ? <RecurringView /> : <SpecialView />}
     </Page>
   );
 }
