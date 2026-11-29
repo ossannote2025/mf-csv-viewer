@@ -17,6 +17,9 @@ import { useMonthData } from '../../hooks/useMonthData';
 import { useAppStore } from '../../store/useAppStore';
 import { ChevronRight } from '../../components/Icons';
 import { countCandidates } from '../../lib/doubleCount';
+import { specialSum } from '../../lib/special';
+import { useActiveSpecial } from '../../hooks/useActiveSpecial';
+import { SpecialNote } from '../special/SpecialNote';
 
 export function SummaryTab() {
   const mode = useAppStore((s) => s.summaryMode);
@@ -68,6 +71,7 @@ function MonthlyReport() {
   const setSummaryYm = useAppStore((s) => s.setSummaryYm);
   const showTransactions = useAppStore((s) => s.showTransactions);
   const openReport = useAppStore((s) => s.openReport);
+  const active = useActiveSpecial();
   const oldestYm = transactions[transactions.length - 1]?.ym ?? '';
 
   const calc = useMemo(() => {
@@ -86,6 +90,7 @@ function MonthlyReport() {
   if (!ym || !calc) return null;
   const { cur, prev, lastYear } = calc;
   const sum = cur.sum;
+  const monthSpecial = specialSum(byMonth.get(ym) ?? [], active);
   const cats = [...cur.cats.entries()].map(([name, amount]) => ({ name, amount }));
   const maxCat = cats[0]?.amount ?? 0;
 
@@ -113,6 +118,7 @@ function MonthlyReport() {
             <dt className="text-sm text-muted">支出</dt>
             <dd className="tabular text-xl font-bold text-expense">{formatYen(sum.expense)}</dd>
           </div>
+          <SpecialNote special={monthSpecial} total={sum.expense} className="-mt-2 text-right" />
           <div className="flex items-baseline justify-between border-t border-line pt-3">
             <dt className="text-sm font-bold">収支</dt>
             <dd className="text-2xl font-bold">

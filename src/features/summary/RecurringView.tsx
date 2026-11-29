@@ -42,6 +42,7 @@ export function RecurringView() {
         <p className="mt-3 text-xs text-muted">
           {fixedCount === 0 ? '下の候補から、固定費に入れるものを選んでください。' : `固定費に入れた${fixedCount}件の合計です。`}
           {formatYm(latestYm)}までのデータから、{rulesText}
+          {special.size > 0 && '特別費にした明細は、固定費の金額に入れていません。'}
         </p>
       </Card>
 

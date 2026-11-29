@@ -59,8 +59,6 @@ interface AppState {
   /** 「特別費にしない」とした明細の ID（候補に出さない） */
   notSpecial: Set<string>;
   specialSettings: SpecialSettings;
-  /** 推移グラフで特別費を含めるか */
-  trendSpecial: 'include' | 'exclude';
   /** 二重計上の候補（明細・ルール・dismissed が変わるたびに計算し直す） */
   doubleCount: DoubleCountResult;
   /** 二重計上の候補の一覧を開いているか（ym を指定するとその月の候補だけ） */
@@ -98,7 +96,6 @@ interface AppState {
   setSummaryYm: (ym: string) => void;
   setChartView: (v: ChartView) => void;
   setSummaryMode: (m: SummaryMode) => void;
-  setTrendSpecial: (v: 'include' | 'exclude') => void;
   /** 明細に特別費の印を付ける（true：特別費、false：特別費にしない、null：印を外す） */
   setSpecial: (ids: string[], value: boolean | null) => Promise<void>;
   setSpecialSettings: (patch: Partial<SpecialSettings>) => Promise<void>;
@@ -158,7 +155,6 @@ export const useAppStore = create<AppState>((set, get) => ({
   special: new Set(),
   notSpecial: new Set(),
   specialSettings: DEFAULT_SPECIAL_SETTINGS,
-  trendSpecial: 'include',
   doubleCount: EMPTY_DOUBLE_COUNT,
   doubleCountSheet: null,
   meta: {},
@@ -201,7 +197,6 @@ export const useAppStore = create<AppState>((set, get) => ({
   setSummaryYm: (ym) => set({ summaryYm: ym }),
   setChartView: (chartView) => set({ chartView }),
   setSummaryMode: (summaryMode) => set({ summaryMode }),
-  setTrendSpecial: (trendSpecial) => set({ trendSpecial }),
 
   setSpecial: async (ids, value) => {
     if (ids.length === 0) return;

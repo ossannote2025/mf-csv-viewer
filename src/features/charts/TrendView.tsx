@@ -6,11 +6,12 @@ import { formatYm, formatYmShort } from '../../lib/date';
 import { formatYen } from '../../lib/format';
 import { monthlyAverage, monthlySeries } from '../../lib/series';
 import { useAppStore } from '../../store/useAppStore';
-import { axisMonth, axisYen, EXPENSE, GRID, INCOME, INK, MUTED } from './chartTheme';
+import { axisMonth, axisYen, EXPENSE, GRID, INCOME, INK, MUTED, SPECIAL } from './chartTheme';
 import { ChartTooltip, Legend, RangeChips, ScrollableChart } from './common';
 import { useRangeMonths } from '../../hooks/useRangeMonths';
-import { Segmented } from '../../components/Chips';
-import { activeSpecialIds, excludeSpecial } from '../../lib/special';
+import { useActiveSpecial } from '../../hooks/useActiveSpecial';
+import { specialByMonth } from '../../lib/special';
+import { SpecialNote } from '../special/SpecialNote';
 
 /** 月別の収入・支出（棒）と収支（折れ線） */
 export function TrendView() {
@@ -18,31 +19,16 @@ export function TrendView() {
   const excluded = useAppStore((s) => s.excluded);
   const setSummaryYm = useAppStore((s) => s.setSummaryYm);
   const setTab = useAppStore((s) => s.setTab);
-  const special = useAppStore((s) => s.special);
-  const trendSpecial = useAppStore((s) => s.trendSpecial);
-  const setTrendSpecial = useAppStore((s) => s.setTrendSpecial);
   const months = useRangeMonths();
-  const withoutSpecial = trendSpecial === 'exclude';
-  // 「特別費を除く」ときだけ、特別費も除外と同じように集計から外す（印がなければ今と同じ Map を使う）
-  const active = useMemo(() => activeSpecialIds(special, excluded), [special, excluded]);
-  const data = useMemo(
-    () => monthlySeries(transactions, withoutSpecial ? excludeSpecial(excluded, active) : excluded, months),
-    [transactions, excluded, active, withoutSpecial, months],
-  );
-  // 除いた特別費（期間内の支出）
-  const removed = useMemo(() => {
-    if (!withoutSpecial || active.size === 0) return null;
-    const range = new Set(months);
-    let amount = 0;
-    let count = 0;
-    for (const t of transactions) {
-      if (!active.has(t.id) || !range.has(t.ym) || t.amount >= 0) continue;
-      amount += -t.amount;
-      count++;
-    }
-    return { amount, count };
-  }, [withoutSpecial, active, months, transactions]);
-  const suffix = withoutSpecial ? '（特別費を除く）' : '';
+  // 特別費は支出に含めたまま、棒の上に重ねて「うち特別費」として見せる（0.12.2。切り替えはなくした）
+  const active = useActiveSpecial();
+  const data = useMemo(() => {
+    const sp = specialByMonth(transactions, active, months);
+    return monthlySeries(transactions, excluded, months).map((p, i) => ({ ...p, special: sp[i], ordinary: p.expense - sp[i] }));
+  }, [transactions, excluded, active, months]);
+  const specialTotal = data.reduce((a, p) => a + p.special, 0);
+  const hasSpecial = specialTotal > 0;
+  const ordinaryAvg = monthlyAverage(data.map((p) => ({ ...p, expense: p.ordinary })));
 
   const sum = data.reduce((a, p) => ({ income: a.income + p.income, expense: a.expense + p.expense }), { income: 0, expense: 0 });
   // 月平均は途中の今月を除いて計算する
@@ -53,24 +39,12 @@ export function TrendView() {
   return (
     <>
       <RangeChips />
-      <div className="mx-4 mt-3">
-        <Segmented
-          value={trendSpecial}
-          onChange={setTrendSpecial}
-          options={[
-            { value: 'include', label: '特別費を含む' },
-            { value: 'exclude', label: '特別費を除く' },
-          ]}
-        />
-        {withoutSpecial && active.size === 0 && (
-          <p className="mt-2 text-xs text-muted">特別費にした明細はまだありません。集計タブの「特別費」から選べます。</p>
-        )}
-      </div>
-      <Card title={`月別の収入・支出と収支${suffix}`}>
+      <Card title={`月別の収入・支出と収支`}>
         <Legend
           items={[
             { label: '収入', color: INCOME },
-            { label: '支出', color: EXPENSE },
+            { label: hasSpecial ? '普段の支出' : '支出', color: EXPENSE },
+            ...(hasSpecial ? [{ label: '特別費', color: SPECIAL }] : []),
             { label: '収支', color: INK, line: true },
           ]}
         />
@@ -92,6 +66,12 @@ export function TrendView() {
                       rows={[
                         { label: '収入', value: p.income, color: INCOME },
                         { label: '支出', value: p.expense, color: EXPENSE },
+                        ...(p.special > 0
+                          ? [
+                              { label: '　うち特別費', value: p.special, color: SPECIAL },
+                              { label: '　普段の支出', value: p.ordinary, color: EXPENSE },
+                            ]
+                          : []),
                         { label: '収支', value: p.balance, color: INK },
                       ]}
                     />
@@ -99,14 +79,15 @@ export function TrendView() {
                 }}
               />
               <Bar dataKey="income" name="収入" fill={INCOME} radius={[4, 4, 0, 0]} isAnimationActive={false} />
-              <Bar dataKey="expense" name="支出" fill={EXPENSE} radius={[4, 4, 0, 0]} isAnimationActive={false} />
+              <Bar dataKey="ordinary" name="支出" stackId="expense" fill={EXPENSE} radius={hasSpecial ? 0 : [4, 4, 0, 0]} isAnimationActive={false} />
+              {hasSpecial && <Bar dataKey="special" name="特別費" stackId="expense" fill={SPECIAL} radius={[4, 4, 0, 0]} isAnimationActive={false} />}
               <Line dataKey="balance" name="収支" stroke={INK} strokeWidth={2} dot={data.length <= 24 ? { r: 3, fill: INK, strokeWidth: 0 } : false} isAnimationActive={false} />
             </ComposedChart>
           )}
         </ScrollableChart>
       </Card>
 
-      <Card title={`${formatYm(months[0] ?? '')} 〜 ${formatYm(months[months.length - 1] ?? '')}${suffix}`}>
+      <Card title={`${formatYm(months[0] ?? '')} 〜 ${formatYm(months[months.length - 1] ?? '')}`}>
         <dl className="tabular grid grid-cols-3 gap-2 text-center text-sm">
           <div>
             <dt className="text-xs text-muted">収入合計</dt>
@@ -126,15 +107,18 @@ export function TrendView() {
             <dd className="text-xs text-muted">月平均 {formatYen(avg.balance)}</dd>
           </div>
         </dl>
-        {removed && (
-          <p className="tabular mt-3 rounded-lg bg-accent-soft px-3 py-2 text-xs">
-            除いた特別費 <span className="font-bold">{formatYen(removed.amount)}</span>（{removed.count}件）
-          </p>
+        {hasSpecial && (
+          <div className="mt-3 rounded-lg bg-accent-soft px-3 py-2">
+            <SpecialNote special={specialTotal} total={sum.expense} />
+            <p className="tabular text-xs text-muted">
+              普段の支出の月平均 <span className="font-bold text-ink">{formatYen(ordinaryAvg.expense)}</span>
+            </p>
+          </div>
         )}
         {avg.skippedCurrent && <p className="mt-2 text-xs text-muted">月平均は、途中の今月を除いた{avg.months}か月で計算しています。</p>}
       </Card>
 
-      <Card title={`月別の一覧${suffix}`}>
+      <Card title={`月別の一覧`}>
         {/* 金額の桁が多い月でも数字がくっつかないよう、月は短く書き、列の間を空ける。100万円以上の月があるときは文字を小さくして幅 375px に収め、それでも収まらないときは横にスクロールする */}
         <div className="overflow-x-auto">
         <table className={`tabular w-full whitespace-nowrap ${wide ? 'text-xs' : 'text-sm'}`}>

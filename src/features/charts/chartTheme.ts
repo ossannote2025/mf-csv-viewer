@@ -7,6 +7,8 @@ import { formatYenAxis } from '../../lib/format';
 export const INCOME = 'var(--color-income)';
 export const EXPENSE = 'var(--color-expense)';
 export const INK = 'var(--color-ink)';
+/** 特別費（支出の棒の上に重ねる。明細の「特別費」の印と同じアクセントの色。0.12.2） */
+export const SPECIAL = 'var(--color-accent)';
 export const GRID = 'var(--color-line)';
 export const MUTED = 'var(--color-muted)';
 

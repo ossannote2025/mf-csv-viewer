@@ -11,7 +11,9 @@ import {
   monthlyReserve,
   readSpecialSettings,
   sameContentIds,
+  specialByMonth,
   specialByYear,
+  specialSum,
   specialCalendar,
   specialTransactions,
   splitFlags,
@@ -222,5 +224,28 @@ describe('特別費の一覧・カレンダー・積立目安', () => {
     expect(r).toMatchObject({ fromYm: '2025-01', months: 22 });
     expect(monthlyReserve([], 3, '', '')).toBeNull();
     expect(monthlyReserve([], 3, '2026-01', '2026-10')?.monthly).toBe(0);
+  });
+});
+
+describe('うち特別費（0.12.2）', () => {
+  const list = [
+    tx({ id: 'a', date: '2026-04-27', amount: -469350 }),
+    tx({ id: 'b', date: '2026-05-27', amount: -54000 }),
+    tx({ id: 'c', date: '2026-05-28', amount: -1000 }),
+    tx({ id: 'inc', date: '2026-05-01', amount: 1000 }),
+  ];
+  it('特別費の合計と月ごとの特別費。除外された明細（active に入らない）・収入は数えない', () => {
+    const active = activeSpecialIds(new Set(['a', 'b', 'inc']), new Map([['b', ['r']]]));
+    expect(specialSum(list, active)).toBe(469350);
+    expect(specialByMonth(list, active, ['2026-03', '2026-04', '2026-05'])).toEqual([0, 469350, 0]);
+    expect(specialSum(list, new Set())).toBe(0);
+  });
+  it('支出の合計 − うち特別費 は、「特別費を除いた」集計と一致する', () => {
+    const active = new Set(['a']);
+    const months = ['2026-04', '2026-05'];
+    const all = monthlySeries(list, none, months);
+    const without = monthlySeries(list, excludeSpecial(none, active), months);
+    const sp = specialByMonth(list, active, months);
+    expect(all.map((p, i) => p.expense - sp[i])).toEqual(without.map((p) => p.expense));
   });
 });

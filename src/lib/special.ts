@@ -272,3 +272,26 @@ export function monthlyReserve(list: Transaction[], years: number, oldestYm: str
   const monthly = months > 0 ? total / months : 0;
   return { fromYm, toYm: latestYm, months, total, yearlyAverage: monthly * 12, monthly };
 }
+
+/**
+ * 特別費の合計（0.12.2）。active は `activeSpecialIds` の結果（除外された明細は入っていない）。
+ * 支出の合計に含まれている特別費の分を「うち特別費」として見せるために使う
+ */
+export function specialSum(list: Iterable<Transaction>, active: Set<string>): number {
+  if (active.size === 0) return 0;
+  let s = 0;
+  for (const t of list) if (t.amount < 0 && active.has(t.id)) s += -t.amount;
+  return s;
+}
+
+/** 月ごとの特別費（months と同じ並び） */
+export function specialByMonth(transactions: Iterable<Transaction>, active: Set<string>, months: string[]): number[] {
+  const out = months.map(() => 0);
+  if (active.size === 0) return out;
+  const idx = new Map(months.map((m, i) => [m, i]));
+  for (const t of transactions) {
+    const i = idx.get(t.ym);
+    if (i !== undefined && t.amount < 0 && active.has(t.id)) out[i] += -t.amount;
+  }
+  return out;
+}

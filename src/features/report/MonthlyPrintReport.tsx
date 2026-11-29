@@ -157,7 +157,7 @@ export function MonthlyPrintReport({ ym }: { ym: string }) {
               <span>
                 うち特別費<span className="mr-star">★</span> <span className="mr-special-value mr-num">{formatYen(data.specialTotal)}</span>（{data.specialCount}件）
               </span>
-              <span className="mr-num">特別費を除くと {formatYen(data.total - data.specialTotal)}</span>
+              <span className="mr-num">普段の支出 {formatYen(data.total - data.specialTotal)}</span>
             </div>
           )}
           <p className="mr-note">
