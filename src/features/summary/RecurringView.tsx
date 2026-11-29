@@ -14,7 +14,9 @@ export function RecurringView() {
   const transactions = useAppStore((s) => s.transactions);
   const excluded = useAppStore((s) => s.excluded);
   const choices = useAppStore((s) => s.recurringChoices);
-  const { latestYm, items } = useMemo(() => findRecurring(transactions, excluded), [transactions, excluded]);
+  const special = useAppStore((s) => s.special);
+  // 特別費にした明細は、固定費の月あたりの金額に入れない（0.12.1）
+  const { latestYm, items } = useMemo(() => findRecurring(transactions, excluded, special), [transactions, excluded, special]);
   const g = useMemo(() => groupByChoice(items, choices), [items, choices]);
   const fixedCount = g.fixed.reduce((a, c) => a + c.items.length, 0);
   const fixedKeys = useMemo(() => new Set(choices.filter((c) => c.choice === 'fixed').map((c) => c.key)), [choices]);

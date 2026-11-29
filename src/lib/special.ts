@@ -25,6 +25,11 @@ export const SPECIAL_MIDDLE_WORDS = ['保険', '税', '車検'];
  * （家賃・ローン・毎月の保険料などが、金額や中項目の条件で大量に候補に出ないように）
  */
 export const MONTHLY_MONTHS = 5;
+/**
+ * 毎月の支払いでも、その内容のいつもの金額（中央値）のこの倍数以上の明細は候補に出す（0.12.1。ユーザーが選択）。
+ * 毎月の学費に入学金が入った月などを見つけるため
+ */
+export const UNUSUAL_RATIO = 2;
 
 export interface SpecialSettings {
   threshold: number;
@@ -100,7 +105,7 @@ export function isSpecialCategory(t: Transaction): boolean {
  * 特別費の候補（新しい順）。
  * 次のどれかに当てはまる支出：金額が基準以上／項目（特別な支出・保険・税・車検）／同じ内容がデータ全体で年1回程度。
  * 振替・計算対象外・除外した明細、すでに特別費にした・「しない」にした明細は出さない。
- * 同じ内容が1年のうち5か月以上に出ているもの（毎月の支払い）も出さない
+ * 同じ内容が1年のうち5か月以上に出ているもの（毎月の支払い）も出さない。ただし、いつもの金額の2倍以上の明細は出す
  */
 export function findSpecialCandidates(
   transactions: Transaction[],
@@ -120,7 +125,9 @@ export function findSpecialCandidates(
   }
   const monthsInYear = new Map<string, number>(); // 'キー|年' → その年に出た月の数
   const yearlyKeys = new Set<string>();
+  const medians = new Map<string, number>(); // キー → いつもの金額（支出の絶対値の中央値）
   for (const [key, list] of byKey) {
+    medians.set(key, median(list.map((t) => -t.amount)));
     const yms = [...new Set(list.map((t) => t.ym))].sort();
     for (const ym of yms) {
       const k = `${key}|${ym.slice(0, 4)}`;
@@ -133,7 +140,8 @@ export function findSpecialCandidates(
   for (const t of transactions) {
     if (!isCountedExpense(t, excluded) || special.has(t.id) || notSpecial.has(t.id)) continue;
     const key = sameContentKey(t.content);
-    if ((monthsInYear.get(`${key}|${t.date.slice(0, 4)}`) ?? 0) >= MONTHLY_MONTHS) continue;
+    const monthly = (monthsInYear.get(`${key}|${t.date.slice(0, 4)}`) ?? 0) >= MONTHLY_MONTHS;
+    if (monthly && -t.amount < (medians.get(key) ?? 0) * UNUSUAL_RATIO) continue;
     const reasons: SpecialReason[] = [];
     if (-t.amount >= threshold) reasons.push('amount');
     if (isSpecialCategory(t)) reasons.push('category');
@@ -141,6 +149,12 @@ export function findSpecialCandidates(
     if (reasons.length) out.push({ t, reasons });
   }
   return out.sort((a, b) => (a.t.date === b.t.date ? b.t.row - a.t.row : a.t.date < b.t.date ? 1 : -1));
+}
+
+function median(values: number[]): number {
+  const v = [...values].sort((a, b) => a - b);
+  const m = Math.floor(v.length / 2);
+  return v.length % 2 ? v[m] : (v[m - 1] + v[m]) / 2;
 }
 
 /** 年1回程度：2回以上出ていて、どの年も1回だけ、前の回から10か月以上あいている */

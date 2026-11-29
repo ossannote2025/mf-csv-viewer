@@ -122,6 +122,15 @@ describe('特別費の候補', () => {
     expect(candidateIds([...rent, ...life]).sort()).toEqual(['life01', 'life02', 'life03', 'life04']);
   });
 
+  it('毎月の支払いでも、いつもの金額（中央値）の2倍以上の明細は出す（入学金が入った月の学費など）', () => {
+    const fee = ['05', '06', '07', '08', '09'].map((m) => tx({ id: `fee${m}`, date: `2026-${m}-27`, content: '架空学園 学費', amount: -54000 }));
+    const first = tx({ id: 'first', date: '2026-04-27', content: '架空学園 学費', amount: -469350 });
+    const twice = tx({ id: 'twice', date: '2026-10-27', content: '架空学園 学費', amount: -108000 });
+    const under = tx({ id: 'under', date: '2026-11-27', content: '架空学園 学費', amount: -107999 });
+    expect(candidateIds([...fee, first, twice, under])).toEqual(['twice', 'first']);
+    expect(findSpecialCandidates([...fee, first], none, new Set(), new Set(), 30000)[0].reasons).toEqual(['amount']);
+  });
+
   it('振替・計算対象外・除外・収入、特別費にした・「しない」にした明細は出さない。新しい順', () => {
     const list = [
       tx({ id: 'old', date: '2024-01-01', amount: -40000 }),
