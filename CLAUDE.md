@@ -28,6 +28,7 @@
   - 背景（不具合なら原因）、変更点（デザイン変更なら「変更前 → 変更後」）
   - 「**マージ後に iPhone で確認してほしいポイント**」（チェックリスト。冒頭に「画面下の『新しいバージョンがあります』→『更新』。設定タブの一番下が『バージョン x.y.z』なら最新」を書く）
   - 確認済みの内容（実行したチェック、ブラウザで確認したこと）
+  - Cloudflare Pages のプレビュー版の URL（ユーザーが希望）。PR を作る前にプッシュすると Cloudflare のボットが URL をコメントしないため、PR のチェック「Cloudflare Pages」の結果（`gh api repos/{owner}/{repo}/commits/{sha}/check-runs` の `output.summary`）から「Branch Preview URL」（`https://<ブランチ名の / を - にしたもの>.mf-csv-viewer.pages.dev`）を取り出して書く。デプロイがまだなら、終わってから説明を更新する
 - 変更のたびに `package.json` の `version` を上げる（設定タブに表示され、更新の確認に使う）
   - README・CLAUDE.md など、アプリに含まれないファイルだけの変更では上げない（上げると、何も変わっていないのに「新しいバージョンがあります」が出るため）
 
