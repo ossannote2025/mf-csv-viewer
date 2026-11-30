@@ -29,7 +29,7 @@ export function SpecialCandidatesSheet({ candidates, onClose }: { candidates: Sp
           {candidates.slice(0, shown).map(({ t, reasons }) => (
             <li key={t.id} className="flex items-center gap-3 py-2">
               <div className="min-w-0 flex-1">
-                <p className="break-all">{t.content || '（内容なし）'}</p>
+                <p className="line-clamp-2 break-all">{t.content || '（内容なし）'}</p>
                 <p className="mt-0.5 flex flex-wrap gap-1">
                   {reasons.map((r) => (
                     <span key={r} className="rounded bg-badge px-1.5 text-[11px] text-badge-ink">

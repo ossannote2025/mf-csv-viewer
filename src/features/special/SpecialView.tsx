@@ -168,7 +168,7 @@ function Calendar({ items }: { items: Transaction[] }) {
                   <li key={e.key} className="flex items-end justify-between gap-2 text-sm">
                     <span className="min-w-0">
                       <span className="tabular block text-[11px] text-muted">{formatYears(e.years)}</span>
-                      <span className="block break-all">{e.label || '（内容なし）'}</span>
+                      <span className="line-clamp-2 break-all">{e.label || '（内容なし）'}</span>
                     </span>
                     <span className="tabular shrink-0">{formatYen(e.latestAmount)}</span>
                   </li>
