@@ -12,6 +12,9 @@ import { categoryColor, rankIndex, shadeColor } from '../../lib/categoryColors';
 import { usePrefersDark } from '../../hooks/usePrefersDark';
 import { useMonthData } from '../../hooks/useMonthData';
 import { useAppStore } from '../../store/useAppStore';
+import { useActiveSpecial } from '../../hooks/useActiveSpecial';
+import { specialSum } from '../../lib/special';
+import { SpecialNote } from '../special/SpecialNote';
 
 /** 支出の内訳（大項目 → 中項目 → 明細）のドーナツグラフ */
 export function BreakdownView() {
@@ -20,6 +23,7 @@ export function BreakdownView() {
   const setSummaryYm = useAppStore((s) => s.setSummaryYm);
   const showTransactions = useAppStore((s) => s.showTransactions);
   const [large, setLarge] = useState<string | null>(null);
+  const active = useActiveSpecial();
 
   const list = useMemo(() => (ym ? byMonth.get(ym) ?? [] : []), [byMonth, ym]);
   const cats = useMemo(
@@ -35,6 +39,7 @@ export function BreakdownView() {
 
   if (!ym) return null;
   const total = cats.reduce((s, c) => s + c.amount, 0);
+  const special = specialSum(large ? list.filter((t) => t.large === large) : list, active);
   const maxAmount = cats[0]?.amount || 1;
   // 色はカテゴリ名に固定（金額の順位では変わらない）
   const colorOf = (name: string) =>
@@ -95,6 +100,7 @@ export function BreakdownView() {
                 <span className="tabular text-2xl font-bold">{formatYen(total)}</span>
               </div>
             </div>
+            <SpecialNote special={special} total={total} className="mt-2 text-center" />
 
             <ul className="-mx-2 mt-3">
               {cats.map((c) => (

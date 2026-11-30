@@ -1,8 +1,9 @@
 import Dexie, { type EntityTable } from 'dexie';
-import type { DismissedCandidate, ExclusionRule, ImportRecord, RecurringChoice, Transaction } from '../lib/types';
+import type { DismissedCandidate, ExclusionRule, ImportRecord, RecurringChoice, SpecialFlag, Transaction } from '../lib/types';
 
 export interface MetaEntry {
-  key: 'lastImportAt' | 'lastBackupAt';
+  /** specialThreshold・specialYears：特別費の設定（0.12.0。テーブルの形は変わらないので version は上げない） */
+  key: 'lastImportAt' | 'lastBackupAt' | 'specialThreshold' | 'specialYears';
   value: number;
 }
 
@@ -15,6 +16,8 @@ export class MfDatabase extends Dexie {
   dismissed!: EntityTable<DismissedCandidate, 'key'>;
   /** 固定費の候補を固定費に入れるかの選択（version 3 で追加） */
   recurringChoices!: EntityTable<RecurringChoice, 'key'>;
+  /** 特別費の印（version 4 で追加。キーは明細の ID） */
+  specialFlags!: EntityTable<SpecialFlag, 'id'>;
 
   constructor(name = 'mf-csv-viewer') {
     super(name);
@@ -33,6 +36,10 @@ export class MfDatabase extends Dexie {
     // version 3：固定費の候補の選択を追加（0.10.0。既存のテーブルはそのまま）
     this.version(3).stores({
       recurringChoices: 'key',
+    });
+    // version 4：特別費の印を追加（0.12.0。既存のテーブルはそのまま）
+    this.version(4).stores({
+      specialFlags: 'id',
     });
   }
 }

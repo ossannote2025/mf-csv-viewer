@@ -237,3 +237,38 @@ describe('groupByChoice', () => {
     expect(g.undecided).toEqual([]);
   });
 });
+
+describe('特別費にした明細（0.12.1）', () => {
+  it('月あたりの金額・棒グラフに入れず、明細の一覧（ids）には残す', () => {
+    const months = ['2026-04', '2026-05', '2026-06', '2026-07', '2026-08'];
+    const ts = months.map((ym, i) =>
+      tx(`${ym}-27`, i === 0 ? -469350 : -54000, '架空学園 学費', { id: `s${i}`, large: '教養・教育', middle: '学費' }),
+    );
+    const before = findRecurring(ts, none).items[0];
+    expect(before.yearlyAmount).toBe(469350 + 54000 * 4);
+    const item = findRecurring(ts, none, new Set(['s0'])).items[0];
+    expect(item.yearlyAmount).toBe(54000 * 4);
+    expect(item.monthlyCost).toBe((54000 * 4) / 12);
+    expect(item.history.find((h) => h.ym === '2026-04')?.amount).toBe(0);
+    expect(item.ids.sort()).toEqual(['s0', 's1', 's2', 's3', 's4']);
+  });
+
+  it('一番新しい明細を特別費にしても、12か月の区切り（最後に出た月）は変えない', () => {
+    const months = ['2025-09', '2025-12', '2026-06', '2026-07', '2026-09'];
+    const ts = months.map((ym, i) => tx(`${ym}-28`, -35700, '架空市 固定資産税', { id: `p${i}`, large: '税・社会保障', middle: '固定資産税' }));
+    const item = findRecurring(ts, none, new Set(['p4'])).items.find((i) => i.key === recurringKey('架空市 固定資産税'));
+    expect(item?.lastYm).toBe('2026-09');
+    expect(item?.yearlyAmount).toBe(35700 * 3);
+  });
+
+  it('年1回の直近の回を特別費にしたら、金額が NaN にならない', () => {
+    const ts = ['2024-05', '2025-05', '2026-05'].map((ym, i) => tx(`${ym}-20`, -34500, '架空市 自動車税', { id: `q${i}`, large: '税・社会保障', middle: '自動車税' }));
+    for (const item of findRecurring(ts, none, new Set(['q2'])).items) expect(Number.isFinite(item.monthlyCost)).toBe(true);
+  });
+
+  it('すべて特別費にした名前は候補に出さない。印がなければ結果は変わらない', () => {
+    const ts = ['2025-05', '2026-05'].map((ym, i) => tx(`${ym}-20`, -34500, '架空市 自動車税', { id: `y${i}`, large: '税・社会保障', middle: '自動車税' }));
+    expect(findRecurring(ts, none, new Set()).items).toEqual(findRecurring(ts, none).items);
+    expect(findRecurring(ts, none, new Set(['y0', 'y1'])).items).toEqual([]);
+  });
+});

@@ -84,6 +84,23 @@
   font-size: 28px;
   font-weight: 700;
 }
+/* うち特別費（0.12.0） */
+.mr-special {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 2px 16px;
+  margin-top: 4px;
+  font-size: 13px;
+}
+.mr-special-value {
+  font-weight: 700;
+}
+.mr-star {
+  margin-right: 2px;
+  font-weight: 700;
+}
 
 /* 表 */
 .mr-paper table {
@@ -113,6 +130,10 @@
   border-top: 2px solid var(--mr-ink);
   border-bottom: none;
   font-weight: 700;
+}
+.mr-sumrow + .mr-sumrow th,
+.mr-sumrow + .mr-sumrow td {
+  border-top: none;
 }
 
 /* カテゴリ別の棒グラフ（表の中に棒を描く） */
@@ -288,6 +309,10 @@
   .mr-total-value {
     font-size: 16pt;
     line-height: 1.2;
+  }
+  .mr-special {
+    margin-top: 1px;
+    font-size: 9.5pt;
   }
   .mr-section {
     margin-top: 8px;

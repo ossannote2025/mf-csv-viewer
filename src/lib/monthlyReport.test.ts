@@ -48,6 +48,20 @@ describe('月次の支出レポート：載せない明細', () => {
     expect(r.categories).toEqual([{ name: '食費', amount: 3800, count: 2, ratio: 1 }]);
   });
 
+  it('特別費：印を付けても合計・載せる明細は変わらず、「うち特別費」に入る。除外・収入・振替の明細は特別費にしても載せない', () => {
+    const excluded = computeExclusions(all, rules);
+    const before = buildMonthlyReport(groupByMonth(all), excluded, '2025-10', '2025-10');
+    const special = new Set(['food', 'ruled', 'salary', 'transferOut', 'nonTarget']);
+    const r = buildMonthlyReport(groupByMonth(all), excluded, '2025-10', '2025-10', special);
+    expect(r.total).toBe(before.total);
+    expect([...idsInReport(r)].sort()).toEqual(['cafe', 'food']);
+    expect(r.specialTotal).toBe(3000);
+    expect(r.specialCount).toBe(1);
+    expect(r.rows.map((x) => [x.id, x.special])).toEqual([['cafe', false], ['food', true]]);
+    expect(r.top.find((x) => x.id === 'food')?.special).toBe(true);
+    expect(before.specialTotal).toBe(0);
+  });
+
   it('振替・計算対象外の組み込みルールを OFF にしていても載せない（アプリの集計とずれる分は appExpense でわかる）', () => {
     const off = rules.map((x) => (x.builtin ? { ...x, enabled: false } : x));
     const excluded = computeExclusions(all, off);

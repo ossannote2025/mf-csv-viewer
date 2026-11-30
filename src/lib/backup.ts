@@ -1,5 +1,5 @@
 import { checkConditions } from './rules';
-import type { DismissedCandidate, ExclusionRule, ImportRecord, RecurringChoice, Transaction } from './types';
+import type { DismissedCandidate, ExclusionRule, ImportRecord, RecurringChoice, SpecialFlag, Transaction } from './types';
 
 export const BACKUP_APP = 'mf-csv-viewer';
 /**
@@ -7,8 +7,15 @@ export const BACKUP_APP = 'mf-csv-viewer';
  * - 1：明細・除外ルール・取り込み履歴・メタ情報
  * - 2：「二重ではない」とした二重計上の候補（dismissed）を追加。形式1は dismissed なしとして読む
  * - 3：固定費の候補の選択（recurringChoices）を追加（0.10.0）。形式1・2は選択なしとして読む
+ * - 4：特別費の印（specialFlags）と、特別費の設定（meta の specialThreshold・specialYears）を追加（0.12.0）。形式1〜3は印なし・設定は初期値として読む
  */
-export const BACKUP_FORMAT = 3;
+export const BACKUP_FORMAT = 4;
+
+export interface BackupMeta {
+  lastImportAt?: number;
+  specialThreshold?: number;
+  specialYears?: number;
+}
 
 export interface BackupData {
   app: typeof BACKUP_APP;
@@ -17,18 +24,20 @@ export interface BackupData {
   transactions: Transaction[];
   rules: ExclusionRule[];
   imports: ImportRecord[];
-  meta: { lastImportAt?: number };
+  meta: BackupMeta;
   dismissed: DismissedCandidate[];
   recurringChoices: RecurringChoice[];
+  specialFlags: SpecialFlag[];
 }
 
 export function createBackup(
   transactions: Transaction[],
   rules: ExclusionRule[],
   imports: ImportRecord[],
-  meta: { lastImportAt?: number },
+  meta: BackupMeta,
   dismissed: DismissedCandidate[],
   recurringChoices: RecurringChoice[],
+  specialFlags: SpecialFlag[],
   now = Date.now(),
 ): BackupData {
   return {
@@ -38,9 +47,10 @@ export function createBackup(
     transactions,
     rules,
     imports: imports.map(({ seq: _seq, ...rest }) => (void _seq, rest)),
-    meta: { lastImportAt: meta.lastImportAt },
+    meta: { lastImportAt: meta.lastImportAt, specialThreshold: meta.specialThreshold, specialYears: meta.specialYears },
     dismissed,
     recurringChoices,
+    specialFlags,
   };
 }
 
@@ -170,6 +180,13 @@ function checkRecurringChoices(list: unknown): RecurringChoice[] {
     }));
 }
 
+function checkSpecialFlags(list: unknown): SpecialFlag[] {
+  if (!Array.isArray(list)) return [];
+  return list
+    .filter((f): f is Record<string, unknown> => isObj(f) && isStr(f.id) && f.id !== '' && isBool(f.special))
+    .map((f): SpecialFlag => ({ id: f.id as string, special: f.special as boolean, decidedAt: isNum(f.decidedAt) ? f.decidedAt : 0 }));
+}
+
 /** バックアップJSONの文字列を検証して読み込む。問題があれば日本語のメッセージで BackupError を投げる */
 export function parseBackup(text: string): BackupData {
   let raw: unknown;
@@ -203,11 +220,18 @@ export function parseBackup(text: string): BackupData {
           updated: isNum(r.updated) ? r.updated : 0,
         }))
       : [],
-    meta: { lastImportAt: isNum(meta.lastImportAt) ? meta.lastImportAt : undefined },
+    meta: {
+      lastImportAt: isNum(meta.lastImportAt) ? meta.lastImportAt : undefined,
+      // 形式1〜3には無いので undefined（初期値を使う）
+      specialThreshold: isNum(meta.specialThreshold) && meta.specialThreshold >= 0 ? meta.specialThreshold : undefined,
+      specialYears: isNum(meta.specialYears) && Number.isInteger(meta.specialYears) && meta.specialYears >= 1 && meta.specialYears <= 10 ? meta.specialYears : undefined,
+    },
     // 形式1には無いので空になる
     dismissed: checkDismissed(raw.dismissed),
     // 形式1・2には無いので空になる
     recurringChoices: checkRecurringChoices(raw.recurringChoices),
+    // 形式1〜3には無いので空になる
+    specialFlags: checkSpecialFlags(raw.specialFlags),
   };
 }
 

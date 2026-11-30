@@ -58,13 +58,14 @@ ${paper.outerHTML}
 export function MonthlyPrintReport({ ym }: { ym: string }) {
   const { transactions, byMonth } = useMonthData();
   const excluded = useAppStore((s) => s.excluded);
+  const special = useAppStore((s) => s.special);
   const close = useAppStore((s) => s.closeReport);
   const candidates = useAppStore((s) => countCandidates(s.doubleCount, ym).total);
   const oldestYm = transactions[transactions.length - 1]?.ym ?? ym;
   const paperRef = useRef<HTMLElement>(null);
   const [saved, setSaved] = useState('');
 
-  const data = useMemo(() => buildMonthlyReport(byMonth, excluded, ym, oldestYm), [byMonth, excluded, ym, oldestYm]);
+  const data = useMemo(() => buildMonthlyReport(byMonth, excluded, ym, oldestYm, special), [byMonth, excluded, ym, oldestYm, special]);
   const created = useMemo(() => formatJaDate(new Date()), []);
   const title = `${formatYm(ym)} 支出レポート`;
   const fileTitle = `${formatYm(ym)}_支出レポート`;
@@ -151,7 +152,18 @@ export function MonthlyPrintReport({ ym }: { ym: string }) {
             <span className="mr-total-label">支出合計</span>
             <span className="mr-total-value mr-num">{formatYen(data.total)}</span>
           </div>
-          <p className="mr-note">{data.count}件。振替・計算対象外・除外した明細は含みません。</p>
+          {data.specialCount > 0 && (
+            <div className="mr-special">
+              <span>
+                うち特別費<span className="mr-star">★</span> <span className="mr-special-value mr-num">{formatYen(data.specialTotal)}</span>（{data.specialCount}件）
+              </span>
+              <span className="mr-num">普段の支出 {formatYen(data.total - data.specialTotal)}</span>
+            </div>
+          )}
+          <p className="mr-note">
+            {data.count}件。振替・計算対象外・除外した明細は含みません。
+            {data.specialCount > 0 && '★は特別費（年払い・車検・税金・家電の買い替えなど、毎月は出ない支出）です。'}
+          </p>
           <table className="mr-compact" style={{ marginTop: 6 }}>
             <thead>
               <tr>
@@ -231,7 +243,10 @@ export function MonthlyPrintReport({ ym }: { ym: string }) {
                     <td className="mr-num">{i + 1}</td>
                     <td className="mr-col-date">{shortDay(r.date)}</td>
                     <td>
-                      <div className="mr-clamp">{r.content}</div>
+                      <div className="mr-clamp">
+                        {r.special && <span className="mr-star">★</span>}
+                        {r.content}
+                      </div>
                     </td>
                     <td className="mr-col-cat">{r.large}</td>
                     <td className="mr-num">{formatYen(r.amount)}</td>
@@ -260,7 +275,10 @@ export function MonthlyPrintReport({ ym }: { ym: string }) {
                     <td className="mr-col-date">{shortDay(r.date)}</td>
                     <td className="mr-col-content">
                       <div className="mr-line">
-                        <span className="mr-line-main">{r.content}</span>
+                        <span className="mr-line-main">
+                          {r.special && <span className="mr-star">★</span>}
+                          {r.content}
+                        </span>
                         {r.memo && <span className="mr-line-memo">メモ：{r.memo}</span>}
                       </div>
                     </td>
@@ -273,6 +291,15 @@ export function MonthlyPrintReport({ ym }: { ym: string }) {
                   <td className="mr-num">{formatYen(data.total)}</td>
                   <td />
                 </tr>
+                {data.specialCount > 0 && (
+                  <tr className="mr-sumrow">
+                    <th colSpan={2}>
+                      うち特別費<span className="mr-star">★</span>
+                    </th>
+                    <td className="mr-num">{formatYen(data.specialTotal)}</td>
+                    <td />
+                  </tr>
+                )}
               </tbody>
             </table>
           </section>

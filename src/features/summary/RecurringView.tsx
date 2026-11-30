@@ -14,7 +14,9 @@ export function RecurringView() {
   const transactions = useAppStore((s) => s.transactions);
   const excluded = useAppStore((s) => s.excluded);
   const choices = useAppStore((s) => s.recurringChoices);
-  const { latestYm, items } = useMemo(() => findRecurring(transactions, excluded), [transactions, excluded]);
+  const special = useAppStore((s) => s.special);
+  // 特別費にした明細は、固定費の月あたりの金額に入れない（0.12.1）
+  const { latestYm, items } = useMemo(() => findRecurring(transactions, excluded, special), [transactions, excluded, special]);
   const g = useMemo(() => groupByChoice(items, choices), [items, choices]);
   const fixedCount = g.fixed.reduce((a, c) => a + c.items.length, 0);
   const fixedKeys = useMemo(() => new Set(choices.filter((c) => c.choice === 'fixed').map((c) => c.key)), [choices]);
@@ -40,6 +42,7 @@ export function RecurringView() {
         <p className="mt-3 text-xs text-muted">
           {fixedCount === 0 ? '下の候補から、固定費に入れるものを選んでください。' : `固定費に入れた${fixedCount}件の合計です。`}
           {formatYm(latestYm)}までのデータから、{rulesText}
+          {special.size > 0 && '特別費にした明細は、固定費の金額に入れていません。'}
         </p>
       </Card>
 

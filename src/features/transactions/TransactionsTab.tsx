@@ -24,6 +24,7 @@ type Item = { kind: 'day'; date: string; sum: number } | { kind: 'tx'; t: Transa
 export function TransactionsTab() {
   const transactions = useAppStore((s) => s.transactions);
   const excluded = useAppStore((s) => s.excluded);
+  const special = useAppStore((s) => s.special);
   const rules = useAppStore((s) => s.rules);
   const filter = useAppStore((s) => s.filter);
   const resetFilter = useAppStore((s) => s.resetFilter);
@@ -193,6 +194,7 @@ export function TransactionsTab() {
                   <TransactionRow
                     t={it.t}
                     hits={excluded.get(it.t.id)}
+                    special={special.has(it.t.id)}
                     ruleNames={ruleNames}
                     onClick={() => setSelected(it.t)}
                     onLongPress={() => setPressed(it.t)}
@@ -236,12 +238,14 @@ export function TransactionsTab() {
 function TransactionRow({
   t,
   hits,
+  special,
   ruleNames,
   onClick,
   onLongPress,
 }: {
   t: Transaction;
   hits?: string[];
+  special: boolean;
   ruleNames: Map<string, string>;
   onClick: () => void;
   onLongPress: () => void;
@@ -260,6 +264,11 @@ function TransactionRow({
           {t.large}／{t.middle}・{t.institution}
           {t.memo && <span>・📝{t.memo}</span>}
         </p>
+        {special && !hits && (
+          <p className="mt-0.5">
+            <span className="rounded bg-accent-soft px-1.5 text-[11px] font-bold text-accent">特別費</span>
+          </p>
+        )}
         {hits && (
           <p className="mt-0.5 flex flex-wrap gap-1">
             {hits.map((id) => (

@@ -84,19 +84,24 @@ const monthDiff = (a: string, b: string) => (Number(b.slice(0, 4)) - Number(a.sl
 /** ym の 11〜13 か月前に出ている月（年1回の前の年） */
 const yearBefore = (ym: string, months: Map<string, number>) => [12, 11, 13].map((n) => shiftYm(ym, -n)).find((y) => months.has(y));
 
-function toItem(key: string, txs: Transaction[], latestYm: string, labelSuffix = ''): RecurringItem | undefined {
+/**
+ * @param txs 金額に使う明細（特別費を除いたもの）
+ * @param all 最後に出た月・止まったかの判定と、明細の一覧に使う明細（特別費も含む。0.12.1）
+ */
+function toItem(key: string, txs: Transaction[], latestYm: string, labelSuffix = '', all = txs): RecurringItem | undefined {
+  if (txs.length === 0) return undefined;
   const byMonth = new Map<string, number>();
-  let last = txs[0];
-  for (const t of txs) {
-    byMonth.set(t.ym, (byMonth.get(t.ym) ?? 0) - t.amount);
-    if (t.date > last.date) last = t;
-  }
+  for (const t of txs) byMonth.set(t.ym, (byMonth.get(t.ym) ?? 0) - t.amount);
+  // 出た月（特別費の月も含む）。特別費にした月を外しても、「最後に出た月」や間隔は変えない
+  const seen = new Set(all.map((t) => t.ym));
+  let last = all[0];
+  for (const t of all) if (t.date > last.date) last = t;
   const lastYm = last.ym;
   const inWindow = ymRange(shiftYm(lastYm, -11), lastYm).filter((ym) => byMonth.has(ym));
   const sinceLast = monthDiff(lastYm, latestYm);
   // いつもの最長の間隔を過ぎても出ていなければ止まったもの。最短は STOPPED_AFTER_MONTHS。
   // 間隔は24か月で測る（12か月だと、12月で終わる年の「12月→翌年6月」の間隔が入らないため）
-  const recent = ymRange(shiftYm(lastYm, -23), lastYm).filter((ym) => byMonth.has(ym));
+  const recent = ymRange(shiftYm(lastYm, -23), lastYm).filter((ym) => seen.has(ym));
   const longestGap = Math.max(0, ...recent.slice(1).map((ym, i) => monthDiff(recent[i], ym)));
   const regularStopped = sinceLast >= Math.max(STOPPED_AFTER_MONTHS, longestGap + 1);
   const historyEnd = !regularStopped ? latestYm : lastYm;
@@ -107,7 +112,7 @@ function toItem(key: string, txs: Transaction[], latestYm: string, labelSuffix =
     large: last.large,
     lastYm,
     history: ymRange(shiftYm(historyEnd, -11), historyEnd).map((ym) => ({ ym, amount: byMonth.get(ym) ?? 0 })),
-    ids: txs.map((t) => t.id),
+    ids: all.map((t) => t.id),
   };
 
   if (inWindow.length >= MIN_MONTHS) {
@@ -118,7 +123,7 @@ function toItem(key: string, txs: Transaction[], latestYm: string, labelSuffix =
   }
 
   // 年1回：最後に出た月の 11〜13 か月前にも出ていて、その間には出ていない
-  if (inWindow.length !== 1 || !yearBefore(lastYm, byMonth)) return undefined;
+  if (inWindow.length !== 1 || !byMonth.has(lastYm) || !yearBefore(lastYm, byMonth)) return undefined;
   // 次に出るはずの月（12か月後）を1か月過ぎても出ていなければ止まったもの。それより1年以上前に止まったものは出さない
   if (sinceLast > 24) return undefined;
   let years = 1;
@@ -144,8 +149,16 @@ function sameAmountYearly(key: string, txs: Transaction[], latestYm: string): Re
   return out;
 }
 
-/** 固定費の候補を見つける。支出だけ（振替・計算対象外・除外した明細・食費などの大項目は使わない） */
-export function findRecurring(transactions: Iterable<Transaction>, excluded: ExclusionMap): { latestYm: string; items: RecurringItem[] } {
+/**
+ * 固定費の候補を見つける。支出だけ（振替・計算対象外・除外した明細・食費などの大項目は使わない）。
+ * special（特別費にした明細。0.12.1）は、月あたりの金額・12か月の棒グラフ・候補の判定に使わない（入学金が入った月の学費などを
+ * 固定費の金額に入れないため）。タップで出す明細の一覧（ids）には残す
+ */
+export function findRecurring(
+  transactions: Iterable<Transaction>,
+  excluded: ExclusionMap,
+  special: Set<string> = new Set(),
+): { latestYm: string; items: RecurringItem[] } {
   const byKey = new Map<string, Transaction[]>();
   let latestYm = '';
   for (const t of transactions) {
@@ -159,8 +172,9 @@ export function findRecurring(transactions: Iterable<Transaction>, excluded: Exc
     else byKey.set(key, [t]);
   }
   const items: RecurringItem[] = [];
-  for (const [key, txs] of byKey) {
-    const item = toItem(key, txs, latestYm);
+  for (const [key, all] of byKey) {
+    const txs = special.size ? all.filter((t) => !special.has(t.id)) : all;
+    const item = toItem(key, txs, latestYm, '', all);
     if (item) items.push(item);
     if (item?.kind !== 'yearly') items.push(...sameAmountYearly(key, txs, latestYm));
   }

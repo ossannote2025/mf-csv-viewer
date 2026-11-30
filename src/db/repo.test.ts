@@ -2,7 +2,7 @@ import 'fake-indexeddb/auto';
 import { beforeEach, describe, expect, it } from 'vitest';
 import Dexie from 'dexie';
 import { db, MfDatabase } from './schema';
-import { addDismissed, deleteAllData, deleteMonth, deleteSampleData, deleteTransactions, loadAll, loadRaw, putRecurringChoices, removeRecurringChoices, resetDatabase, removeDismissed, restoreBackup, saveImportBatch, saveImported, saveRules } from './repo';
+import { addDismissed, deleteAllData, deleteMonth, deleteSampleData, deleteTransactions, loadAll, loadRaw, putRecurringChoices, putSpecialFlags, removeSpecialFlags, removeRecurringChoices, resetDatabase, removeDismissed, restoreBackup, saveImportBatch, saveImported, saveRules } from './repo';
 import { createBackup, parseBackup } from '../lib/backup';
 import { computeExclusions } from '../lib/rules';
 import type { Transaction } from '../lib/types';
@@ -42,8 +42,10 @@ describe('repo（IndexedDB）', () => {
   it('サンプルの明細と取り込み履歴だけを削除できる（自分の明細・履歴は残す）', async () => {
     await saveImported([tx('SAMPLE202301001', '2023-01-05'), tx('SAMPLE202301002', '2023-01-06')], { fileName: 'mf-sample-2023.csv', importedAt: 1, rowCount: 2, added: 2, updated: 0 });
     await saveImported([tx('abcSAMPLE1', '2023-01-07')], { fileName: '収入・支出詳細_2023-01.csv', importedAt: 2, rowCount: 1, added: 1, updated: 0 });
+    await putSpecialFlags([{ id: 'SAMPLE202301001', special: true, decidedAt: 1 }, { id: 'abcSAMPLE1', special: true, decidedAt: 1 }]);
     expect(await deleteSampleData()).toBe(2);
     const d = await loadAll();
+    expect(d.specialFlags.map((f) => f.id)).toEqual(['abcSAMPLE1']);
     expect(d.transactions.map((t) => t.id)).toEqual(['abcSAMPLE1']);
     expect(d.imports.map((r) => r.fileName)).toEqual(['収入・支出詳細_2023-01.csv']);
   });
@@ -52,6 +54,7 @@ describe('repo（IndexedDB）', () => {
     await saveImported([tx('a', '2025-08-01')], { fileName: 'f', importedAt: 7, rowCount: 1, added: 1, updated: 0 });
     await db.rules.put({ id: 'x', name: '壊れたルール', enabled: true, order: 10, cond: { content: { op: 'equals' } }, createdAt: 0, updatedAt: 0 } as never);
     await addDismissed([{ key: 'd|a|b', kind: 'duplicate', label: 'x', dismissedAt: 1 }]);
+    await putSpecialFlags([{ id: 'a', special: true, decidedAt: 1 }]);
     const raw = await loadRaw();
     expect(raw.failed).toEqual([]);
     expect(raw.transactions.map((t) => t.id)).toEqual(['a']);
@@ -60,8 +63,9 @@ describe('repo（IndexedDB）', () => {
     expect(raw.imports).toHaveLength(1);
     expect(raw.dismissed).toHaveLength(1);
     expect(raw.meta.lastImportAt).toBe(7);
+    expect(raw.specialFlags).toEqual([{ id: 'a', special: true, decidedAt: 1 }]);
     // 書き出したバックアップは、そのまま復元できる
-    const json = JSON.stringify(createBackup(raw.transactions, raw.rules, raw.imports, raw.meta, raw.dismissed, raw.recurringChoices, 9));
+    const json = JSON.stringify(createBackup(raw.transactions, raw.rules, raw.imports, raw.meta, raw.dismissed, raw.recurringChoices, raw.specialFlags, 9));
     expect(parseBackup(json).transactions).toHaveLength(1);
   });
 
@@ -140,6 +144,7 @@ describe('復元', () => {
     meta: { lastImportAt: 5 },
     dismissed: [{ key: 'd|a|b', kind: 'duplicate' as const, label: '組', dismissedAt: 1 }],
     recurringChoices: [{ key: '架空モバイル', choice: 'fixed' as const, label: '架空モバイル', decidedAt: 1 }],
+    specialFlags: [{ id: 'a', special: true, decidedAt: 1 }],
   });
 
   it('置き換え：既存データは消えてバックアップの内容になる', async () => {
@@ -152,6 +157,21 @@ describe('復元', () => {
     expect(d.meta.lastBackupAt).toBe(777);
     expect(d.dismissed.map((x) => x.key)).toEqual(['d|a|b']);
     expect(d.recurringChoices.map((x) => [x.key, x.choice])).toEqual([['架空モバイル', 'fixed']]);
+    expect(d.specialFlags.map((x) => x.id)).toEqual(['a']);
+  });
+
+  it('特別費の印：保存・取り消し・置き換えの復元・全データ削除。設定は復元で上書きする', async () => {
+    await putSpecialFlags([{ id: 'x', special: true, decidedAt: 1 }, { id: 'y', special: false, decidedAt: 1 }]);
+    await removeSpecialFlags(['x']);
+    expect((await loadAll()).specialFlags.map((f) => f.id)).toEqual(['y']);
+    await restoreBackup({ ...backup(['a']), meta: { lastImportAt: 5, specialThreshold: 50000, specialYears: 2 } }, 'merge');
+    const d = await loadAll();
+    expect(d.specialFlags.map((f) => f.id).sort()).toEqual(['a', 'y']);
+    expect(d.meta).toMatchObject({ specialThreshold: 50000, specialYears: 2 });
+    await restoreBackup(backup(['a']), 'replace');
+    expect((await loadAll()).specialFlags.map((f) => f.id)).toEqual(['a']);
+    await deleteAllData();
+    expect((await loadAll()).specialFlags).toEqual([]);
   });
 
   it('固定費の選択：保存・取り消し・全データ削除', async () => {
@@ -252,7 +272,7 @@ describe('saveImportBatch', () => {
   });
 });
 
-describe('スキーマの更新（version 1 → 3）', () => {
+describe('スキーマの更新（version 1 → 4）', () => {
   it('version 1 のデータを残したまま、「二重ではない」の記録・固定費の選択を保存できるようになる', async () => {
     const name = 'mf-csv-viewer-migration-test';
     const old = new Dexie(name);
@@ -262,12 +282,14 @@ describe('スキーマの更新（version 1 → 3）', () => {
 
     const next = new MfDatabase(name);
     await next.open();
-    expect(next.verno).toBe(3);
+    expect(next.verno).toBe(4);
     expect((await next.transactions.toArray()).map((t) => t.id)).toEqual(['keep']);
     await next.dismissed.put({ key: 'd|a|b', kind: 'duplicate', label: '', dismissedAt: 1 });
     expect(await next.dismissed.count()).toBe(1);
     await next.recurringChoices.put({ key: 'a', choice: 'fixed', label: 'A', decidedAt: 1 });
     expect(await next.recurringChoices.count()).toBe(1);
+    await next.specialFlags.put({ id: 'keep', special: true, decidedAt: 1 });
+    expect(await next.specialFlags.count()).toBe(1);
     next.close();
     await Dexie.delete(name);
   });

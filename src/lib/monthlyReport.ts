@@ -26,6 +26,9 @@ export interface MonthlyReportData {
    * 画面にだけ注意を出すために使う（印刷はしない）
    */
   appExpense: number;
+  /** うち特別費（0.12.0。正の数。印のない月は 0） */
+  specialTotal: number;
+  specialCount: number;
 }
 
 export interface ReportRow {
@@ -37,6 +40,8 @@ export interface ReportRow {
   large: string;
   /** メモ（明細一覧で、内容と1行に収まるときだけ表示する） */
   memo: string;
+  /** 特別費か（★を付ける） */
+  special: boolean;
 }
 
 /**
@@ -47,8 +52,8 @@ export function isReportExpense(t: Transaction, excluded: ExclusionMap): boolean
   return t.amount < 0 && !t.isTransfer && t.isTarget && !excluded.has(t.id);
 }
 
-function toRow(t: Transaction): ReportRow {
-  return { id: t.id, date: t.date, content: t.content, amount: -t.amount, large: t.large, memo: t.memo.trim() };
+function toRow(t: Transaction, special: Set<string>): ReportRow {
+  return { id: t.id, date: t.date, content: t.content, amount: -t.amount, large: t.large, memo: t.memo.trim(), special: special.has(t.id) };
 }
 
 function sumExpense(list: Transaction[], excluded: ExclusionMap): number {
@@ -61,8 +66,15 @@ function sumExpense(list: Transaction[], excluded: ExclusionMap): number {
  * 月次レポートのデータを作る。
  * @param byMonth 年月 → その月の明細
  * @param oldestYm データの最も古い年月（これより前の月とは比較しない）
+ * @param special 特別費にした明細の ID（印を付け、「うち特別費」を出すだけ。合計は変えない）
  */
-export function buildMonthlyReport(byMonth: Map<string, Transaction[]>, excluded: ExclusionMap, ym: string, oldestYm: string): MonthlyReportData {
+export function buildMonthlyReport(
+  byMonth: Map<string, Transaction[]>,
+  excluded: ExclusionMap,
+  ym: string,
+  oldestYm: string,
+  special: Set<string> = new Set(),
+): MonthlyReportData {
   const list = byMonth.get(ym) ?? [];
   const items = list.filter((t) => isReportExpense(t, excluded));
   const total = items.reduce((s, t) => s + -t.amount, 0);
@@ -85,7 +97,8 @@ export function buildMonthlyReport(byMonth: Map<string, Transaction[]>, excluded
     .map((c) => ({ ...c, ratio: total > 0 ? c.amount / total : 0 }));
 
   // 日付の古い順（同じ日は CSV の並び順）
-  const rows = [...items].sort((a, b) => (a.date === b.date ? a.row - b.row : a.date < b.date ? -1 : 1)).map(toRow);
+  const rows = [...items].sort((a, b) => (a.date === b.date ? a.row - b.row : a.date < b.date ? -1 : 1)).map((t) => toRow(t, special));
+  const specialRows = rows.filter((r) => r.special);
   const top = [...rows].sort((a, b) => b.amount - a.amount || (a.date < b.date ? -1 : a.date > b.date ? 1 : 0)).slice(0, 10);
 
   return {
@@ -98,6 +111,8 @@ export function buildMonthlyReport(byMonth: Map<string, Transaction[]>, excluded
     top,
     rows,
     appExpense: totals(list, excluded).expense,
+    specialTotal: specialRows.reduce((a, r) => a + r.amount, 0),
+    specialCount: specialRows.length,
   };
 }
 

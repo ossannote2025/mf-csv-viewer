@@ -8,6 +8,8 @@ import { formatYen } from '../../lib/format';
 import { change, currentYm, monthlyAverage, monthlySeries, ymRange } from '../../lib/series';
 import { monthsWithData, transactionsOfYear, transactionsOfYearMonths, yearlyTotals } from '../../lib/yearly';
 import { expenseByCategory, totals } from '../../lib/aggregate';
+import { specialByMonth } from '../../lib/special';
+import { useActiveSpecial } from '../../hooks/useActiveSpecial';
 import { useAppStore } from '../../store/useAppStore';
 
 /** 年間レポート：年の合計、月別、支出カテゴリのランキング、年比較 */
@@ -19,6 +21,7 @@ export function YearReport() {
   const setSummaryYm = useAppStore((s) => s.setSummaryYm);
   const setSummaryMode = useAppStore((s) => s.setSummaryMode);
   const showTransactions = useAppStore((s) => s.showTransactions);
+  const active = useActiveSpecial();
 
   const years = useMemo(() => yearlyTotals(transactions, excluded), [transactions, excluded]);
   const yearValues = useMemo(() => years.map((y) => y.year), [years]);
@@ -46,15 +49,18 @@ export function YearReport() {
   const months = useMemo(() => (year ? monthlySeries(transactions, excluded, ymRange(`${year}-01`, `${year}-12`)) : []), [transactions, excluded, year]);
 
   // 月平均：データのある月で割る。途中の今月は外す（B8）
-  const { avg, nowCats } = useMemo(() => {
+  const { avg, nowCats, special } = useMemo(() => {
     const withData = monthsWithData(transactions, year ?? '');
     const avg = monthlyAverage(months.filter((m) => withData.has(m.ym.slice(5))));
     const nowYm = currentYm();
     const nowCats = new Map(
       avg.skippedCurrent ? expenseByCategory(transactions.filter((t) => t.ym === nowYm), excluded).map((c) => [c.name, c.amount]) : [],
     );
-    return { avg, nowCats };
-  }, [transactions, excluded, year, months]);
+    // うち特別費（0.12.2）：年の合計と、支出と同じ月で割った月平均
+    const sp = specialByMonth(transactions, active, months.map((m) => m.ym));
+    const spAvg = monthlyAverage(months.map((m, i) => ({ ...m, expense: sp[i] })).filter((m) => withData.has(m.ym.slice(5))));
+    return { avg, nowCats, special: { total: sp.reduce((a, b) => a + b, 0), avg: spAvg.expense } };
+  }, [transactions, excluded, year, months, active]);
 
   if (!year || !cur) return null;
   const maxYearExpense = Math.max(...years.map((y) => Math.max(y.expense, y.income)), 1);
@@ -111,6 +117,20 @@ export function YearReport() {
               <td className="py-1.5 text-right text-lg font-bold text-expense">{formatYen(cur.expense)}</td>
               <td className="py-1.5 text-right text-sm">{formatYen(avg.expense)}</td>
             </tr>
+            {special.total > 0 && (
+              <>
+                <tr className="text-xs text-muted">
+                  <th className="pb-1 pl-3 text-left font-normal">うち特別費</th>
+                  <td className="pb-1 text-right font-bold text-ink">{formatYen(special.total)}</td>
+                  <td className="pb-1 text-right">{formatYen(special.avg)}</td>
+                </tr>
+                <tr className="text-xs text-muted">
+                  <th className="pb-1.5 pl-3 text-left font-normal">普段の支出</th>
+                  <td className="pb-1.5 text-right font-bold text-ink">{formatYen(cur.expense - special.total)}</td>
+                  <td className="pb-1.5 text-right">{formatYen(avg.expense - special.avg)}</td>
+                </tr>
+              </>
+            )}
             <tr className="border-t border-line">
               <th className="py-2 text-left text-sm font-bold">収支</th>
               <td className="py-2 text-right text-xl font-bold">
