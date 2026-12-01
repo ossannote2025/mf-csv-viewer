@@ -262,13 +262,13 @@ function TransactionRow({
         <p className={`truncate ${isExcluded ? 'line-through decoration-muted' : 'font-medium'}`}>{t.content || '（内容なし）'}</p>
         <p className="mt-0.5 truncate text-xs text-muted">
           {t.large}／{t.middle}・{t.institution}
-          {t.memo && (
-            <span>
-              ・<MemoIcon className="mr-0.5" />
-              {t.memo}
-            </span>
-          )}
         </p>
+        {t.memo && (
+          <p className="mt-0.5 truncate text-xs text-muted">
+            <MemoIcon className="mr-1" />
+            {t.memo}
+          </p>
+        )}
         {special && !hits && (
           <p className="mt-0.5">
             <span className="rounded bg-accent-soft px-1.5 text-[11px] font-bold text-accent">特別費</span>
