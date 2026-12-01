@@ -99,6 +99,12 @@ describe('collectThirdPartyLicenses（このリポジトリの依存）', () => 
     expect(dexie.text).toContain('END OF TERMS AND CONDITIONS');
   });
 
+  it('コードに書き写した Lucide のアイコンのライセンス（ISC）も入っている', () => {
+    const lucide = libs.find((l) => l.name.startsWith('lucide'))!;
+    expect(lucide.license).toBe('ISC');
+    expect(lucide.text).toContain('Lucide Icons and Contributors');
+  });
+
   it('どのライブラリにもライセンス文がある', () => {
     for (const lib of libs) expect(lib.text.length, lib.name).toBeGreaterThan(100);
   });

@@ -1,7 +1,7 @@
 import { useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { useWindowVirtualizer } from '@tanstack/react-virtual';
 import { Amount } from '../../components/Amount';
-import { DownloadIcon, EyeIcon, EyeOffIcon, FilterIcon, SearchIcon, CloseIcon } from '../../components/Icons';
+import { DownloadIcon, EyeIcon, EyeOffIcon, FilterIcon, SearchIcon, CloseIcon, MemoIcon } from '../../components/Icons';
 import { exportFileName, toCsv } from '../../lib/exportCsv';
 import { saveFile } from '../../lib/saveFile';
 import { Page } from '../../components/Page';
@@ -262,7 +262,12 @@ function TransactionRow({
         <p className={`truncate ${isExcluded ? 'line-through decoration-muted' : 'font-medium'}`}>{t.content || '（内容なし）'}</p>
         <p className="mt-0.5 truncate text-xs text-muted">
           {t.large}／{t.middle}・{t.institution}
-          {t.memo && <span>・📝{t.memo}</span>}
+          {t.memo && (
+            <span>
+              ・<MemoIcon className="mr-0.5" />
+              {t.memo}
+            </span>
+          )}
         </p>
         {special && !hits && (
           <p className="mt-0.5">

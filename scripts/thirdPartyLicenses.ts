@@ -40,6 +40,33 @@ export const BUNDLED_DEV_PACKAGES = [
   'workbox-window',
 ];
 
+/**
+ * npm のパッケージとしては入れず、コードに直接書き写した素材のライセンス。
+ * - Lucide の「message-square」アイコン（src/components/Icons.tsx の MemoIcon。lucide-static 1.85.0 から書き写した）
+ */
+export const VENDORED_LICENSES: ThirdPartyLicense[] = [
+  {
+    name: 'lucide（message-square アイコン）',
+    version: '1.85.0',
+    license: 'ISC',
+    text: `ISC License
+
+Copyright (c) 2026 Lucide Icons and Contributors
+
+Permission to use, copy, modify, and/or distribute this software for any
+purpose with or without fee is hereby granted, provided that the above
+copyright notice and this permission notice appear in all copies.
+
+THE SOFTWARE IS PROVIDED "AS IS" AND THE AUTHOR DISCLAIMS ALL WARRANTIES
+WITH REGARD TO THIS SOFTWARE INCLUDING ALL IMPLIED WARRANTIES OF
+MERCHANTABILITY AND FITNESS. IN NO EVENT SHALL THE AUTHOR BE LIABLE FOR
+ANY SPECIAL, DIRECT, INDIRECT, OR CONSEQUENTIAL DAMAGES OR ANY DAMAGES
+WHATSOEVER RESULTING FROM LOSS OF USE, DATA OR PROFITS, WHETHER IN AN
+ACTION OF CONTRACT, NEGLIGENCE OR OTHER TORTIOUS ACTION, ARISING OUT OF
+OR IN CONNECTION WITH THE USE OR PERFORMANCE OF THIS SOFTWARE.`,
+  },
+];
+
 /** node_modules のパスからパッケージ名を取り出す（入れ子なら一番内側） */
 export function packageNameFromPath(p: string): string | null {
   const norm = p.replace(/\\/g, '/');
@@ -102,7 +129,7 @@ export function collectThirdPartyLicenses(root: string): ThirdPartyLicense[] {
     const text = fs.readFileSync(path.join(dir, file), 'utf8').replace(/\r\n/g, '\n').trim();
     result.push({ name: pkg.name, version: pkg.version, license: pkg.license || String(pkgJson.license ?? ''), text });
   }
-  return result;
+  return [...result, ...VENDORED_LICENSES];
 }
 
 /** dist に置くテキストファイルの中身 */

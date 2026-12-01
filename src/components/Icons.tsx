@@ -29,3 +29,23 @@ export const DownloadIcon = svg('M12 4v12M7 11l5 5 5-5M4 20h16');
 /** 試験管（フラスコ）：「サンプルで試す」 */
 export const FlaskIcon = svg('M9 3h6M10 3v6l-5.6 9.4A1.7 1.7 0 0 0 5.9 21h12.2a1.7 1.7 0 0 0 1.5-2.6L14 9V3M7 15h10');
 export const ChevronDown = svg('M6 9l6 6 6-6');
+/**
+ * 吹き出し：メモの印。Lucide の message-square（ISC。ライセンス文は scripts/thirdPartyLicenses.ts の VENDORED_LICENSES）
+ * 文字に並べて置くので、大きさと縦位置はここで文字に合わせる（色は文字と同じ currentColor）
+ */
+export function MemoIcon({ className = '' }: P) {
+  return (
+    <svg
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth={1.8}
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      className={`inline-block size-[13px] shrink-0 align-[-2px] ${className}`}
+      aria-hidden="true"
+    >
+      <path d="M22 17a2 2 0 0 1-2 2H6.828a2 2 0 0 0-1.414.586l-2.202 2.202A.71.71 0 0 1 2 21.286V5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2z" />
+    </svg>
+  );
+}
