@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react';
 import { Sheet } from '../../components/Sheet';
 import { formatYen } from '../../lib/format';
-import { SPECIAL_LARGE, type SpecialCandidate, type SpecialReason } from '../../lib/special';
+import { MIN_SPECIAL_AMOUNT, SPECIAL_LARGE, type SpecialCandidate, type SpecialReason } from '../../lib/special';
 import type { Transaction } from '../../lib/types';
 import { useAppStore } from '../../store/useAppStore';
 
@@ -70,7 +70,7 @@ export function SpecialCandidatesSheet({ candidates, onClose }: { candidates: Sp
       )}
       <NotSpecialList />
       <p className="mt-3 text-xs leading-relaxed text-muted">
-        候補の条件：{formatYen(threshold)}以上（設定タブで変更）／大項目「特別な支出」、中項目が保険・税・車検など／同じ内容がデータ全体で年1回程度。振替・除外した明細と、1年に5か月以上出ている毎月の支払いは出しません。
+        候補の条件：{formatYen(threshold)}以上（設定タブで変更）／大項目「特別な支出」、中項目が保険・税・車検など／同じ内容がデータ全体で年1回程度（この2つは{formatYen(MIN_SPECIAL_AMOUNT)}以上）。振替・除外した明細と、1年に5か月以上出ている毎月の支払いは出しません。
       </p>
     </Sheet>
   );
