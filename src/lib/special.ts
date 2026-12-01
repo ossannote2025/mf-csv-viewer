@@ -30,6 +30,11 @@ export const MONTHLY_MONTHS = 5;
  * 毎月の学費に入学金が入った月などを見つけるため
  */
 export const UNUSUAL_RATIO = 2;
+/**
+ * 項目（特別な支出・保険・税・車検）と年1回の条件で候補にする最低の金額（0.12.4。ユーザーが選択）。
+ * 利息にかかる税（数円）や、毎年の旅行先の電車賃・店（数百円〜数千円）が大量に出るのを防ぐ
+ */
+export const MIN_SPECIAL_AMOUNT = 5_000;
 
 export interface SpecialSettings {
   threshold: number;
@@ -104,6 +109,7 @@ export function isSpecialCategory(t: Transaction): boolean {
 /**
  * 特別費の候補（新しい順）。
  * 次のどれかに当てはまる支出：金額が基準以上／項目（特別な支出・保険・税・車検）／同じ内容がデータ全体で年1回程度。
+ * 項目と年1回は、金額が MIN_SPECIAL_AMOUNT 以上のときだけ。
  * 振替・計算対象外・除外した明細、すでに特別費にした・「しない」にした明細は出さない。
  * 同じ内容が1年のうち5か月以上に出ているもの（毎月の支払い）も出さない。ただし、いつもの金額の2倍以上の明細は出す
  */
@@ -144,8 +150,9 @@ export function findSpecialCandidates(
     if (monthly && -t.amount < (medians.get(key) ?? 0) * UNUSUAL_RATIO) continue;
     const reasons: SpecialReason[] = [];
     if (-t.amount >= threshold) reasons.push('amount');
-    if (isSpecialCategory(t)) reasons.push('category');
-    if (yearlyKeys.has(key)) reasons.push('yearly');
+    const large = -t.amount >= MIN_SPECIAL_AMOUNT;
+    if (large && isSpecialCategory(t)) reasons.push('category');
+    if (large && yearlyKeys.has(key)) reasons.push('yearly');
     if (reasons.length) out.push({ t, reasons });
   }
   return out.sort((a, b) => (a.t.date === b.t.date ? b.t.row - a.t.row : a.t.date < b.t.date ? 1 : -1));
