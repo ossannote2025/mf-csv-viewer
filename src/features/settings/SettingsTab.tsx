@@ -71,8 +71,8 @@ function StorageStatus() {
     ['最終取り込み日', meta.lastImportAt ? formatTimestamp(meta.lastImportAt) : '—'],
     ['最終バックアップ日', meta.lastBackupAt ? formatTimestamp(meta.lastBackupAt) : 'まだありません'],
     [
-      '保存の永続化',
-      persisted === true ? '許可されています' : persisted === false ? '許可されていません（ホーム画面に追加すると改善します）' : '確認できません',
+      'データが消えにくい設定',
+      persisted === true ? 'オン' : persisted === false ? 'オフ（ホーム画面に追加すると改善します）' : '確認できません',
     ],
   ];
   if (usage) rows.push(['使用容量', usage]);
@@ -370,8 +370,8 @@ function BackupSection() {
               <label className="flex min-h-11 items-start gap-2">
                 <input type="radio" name="restore-mode" checked={mode === 'merge'} onChange={() => setMode('merge')} className="mt-1 size-5" />
                 <span>
-                  <b>マージ</b>
-                  <span className="block text-xs text-muted">今のデータを残したまま追加します。同じIDの明細・ルールはバックアップの内容で上書きします。</span>
+                  <b>今のデータに追加</b>
+                  <span className="block text-xs text-muted">今のデータを残したまま追加します。同じ明細・ルールは、バックアップの内容にします。</span>
                 </span>
               </label>
             </div>
@@ -463,7 +463,7 @@ function About() {
       <div className="flex gap-3 text-sm leading-relaxed">
         <LockIcon className="size-6 shrink-0 text-accent" />
         <p>
-          家計データはこの端末のブラウザ（IndexedDB）にだけ保存され、外部のサーバーには一切送信されません。
+          家計データはこの端末のブラウザの中にだけ保存され、外部のサーバーには一切送信されません。
           アクセス解析や外部サービスの読み込みもしていません。
         </p>
       </div>

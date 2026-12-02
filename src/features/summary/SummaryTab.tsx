@@ -4,7 +4,7 @@ import { Segmented } from '../../components/Chips';
 import { YearReport } from './YearReport';
 import { RecurringView } from './RecurringView';
 import { SpecialView } from '../special/SpecialView';
-import { ChangeText } from '../../components/ChangeText';
+import { ChangeLegend, ChangeText } from '../../components/ChangeText';
 import { MonthPicker } from '../../components/MonthPicker';
 import { PeriodSwipeArea } from '../../components/PeriodSwipeArea';
 import { Card, Page } from '../../components/Page';
@@ -160,7 +160,7 @@ function MonthlyReport() {
             ))}
           </tbody>
         </table>
-        <p className="mt-2 text-xs text-muted">▲は増加、▼は減少。緑は家計に良い変化、赤は注意が必要な変化です。比較する月のデータがない場合は「—」です。</p>
+        <ChangeLegend />
       </Card>
 
       <Card title="支出の内訳（大項目）">

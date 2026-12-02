@@ -61,7 +61,7 @@ export function ImportDialogs() {
       <dl className="grid grid-cols-3 gap-2 text-center">
         <Stat label="成功ファイル" value={`${ok.length}/${summary.files.length}`} />
         <Stat label="新規の明細" value={formatCount(summary.added)} />
-        <Stat label="重複（上書き）" value={formatCount(summary.updated)} />
+        <Stat label="取り込み済み" value={formatCount(summary.updated)} />
       </dl>
       {summary.newDoubleCount > 0 && (
         <div className="mt-3 flex items-center justify-between gap-2 rounded-lg bg-warn-soft p-3 text-sm text-warn-ink">
@@ -107,7 +107,7 @@ export function ImportDialogs() {
         </div>
       )}
       {summary.updated > 0 && (
-        <p className="mt-3 text-xs text-muted">同じIDの明細は最新の内容で上書きしたため、二重には計上されません。</p>
+        <p className="mt-3 text-xs text-muted">取り込み済みの明細は最新の内容に更新したので、二重には数えません。</p>
       )}
 
       {summary.failed.length > 0 && (
@@ -145,19 +145,15 @@ export function ImportDialogs() {
         </section>
       )}
 
-      <p className="tabular mt-4 text-xs text-muted">
-        かかった時間：読み込み {sec(summary.timing.read)}・保存 {sec(summary.timing.save)}・表示の更新 {sec(summary.timing.finish)}
-      </p>
-
       {ok.length > 0 && (
-        <details className="mt-2 text-sm">
+        <details className="mt-4 text-sm">
           <summary className="flex min-h-11 cursor-pointer items-center text-muted">ファイルごとの内訳</summary>
           <ul className="divide-y divide-line">
             {ok.map((f) => (
               <li key={f.fileName} className="py-2">
                 <p className="break-all">{f.fileName}</p>
                 <p className="text-xs text-muted">
-                  {f.months.map(formatYm).join('・')} / {formatCount(f.rowCount)}（新規 {f.added}・上書き {f.updated}）/{' '}
+                  {f.months.map(formatYm).join('・')} / {formatCount(f.rowCount)}（新規 {f.added}・取り込み済み {f.updated}）/{' '}
                   {f.encoding && encodingLabel(f.encoding)}
                 </p>
               </li>
@@ -167,10 +163,6 @@ export function ImportDialogs() {
       )}
     </Sheet>
   );
-}
-
-function sec(ms: number): string {
-  return `${(ms / 1000).toFixed(1)}秒`;
 }
 
 function Stat({ label, value }: { label: string; value: string }) {

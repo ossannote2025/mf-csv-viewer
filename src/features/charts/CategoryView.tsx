@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react';
 import { Bar, BarChart, CartesianGrid, Tooltip, XAxis, YAxis } from 'recharts';
-import { ChangeText } from '../../components/ChangeText';
+import { ChangeLegend, ChangeText } from '../../components/ChangeText';
 import { Card } from '../../components/Page';
 import { expenseByCategory } from '../../lib/aggregate';
 import { formatYm, formatYmShort, shiftYm } from '../../lib/date';
@@ -152,7 +152,7 @@ export function CategoryView() {
           </tbody>
         </table>
         </div>
-        <p className="mt-2 text-xs text-muted">▲は増加、▼は減少。緑は家計に良い変化、赤は注意が必要な変化です。比較する月のデータがない場合は「—」です。</p>
+        <ChangeLegend />
       </Card>
 
       <Card title={large ? `${large}の中項目×月` : '大項目×月'}>

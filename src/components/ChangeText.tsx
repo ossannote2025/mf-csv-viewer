@@ -22,3 +22,8 @@ export function ChangeText({ c, kind, showRatio = true }: { c: Change | null; ki
     </span>
   );
 }
+
+/** 増減の記号と色の説明（短く1行で。比較の表の下に添える） */
+export function ChangeLegend() {
+  return <p className="mt-2 text-xs text-muted">▲増加・▼減少（緑は良い変化、赤は注意）。比較する月がなければ「—」</p>;
+}

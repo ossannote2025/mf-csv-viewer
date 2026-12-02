@@ -25,13 +25,6 @@ export interface ImportProgress {
   fileName: string;
 }
 
-/** 取り込みにかかった時間（ミリ秒）。どこが遅いかを画面で確認できるようにする */
-export interface ImportTiming {
-  read: number;
-  save: number;
-  finish: number;
-}
-
 /** 今回の CSV にない明細（マネーフォワード側で削除・統合された可能性がある）。取り込み直後にだけ持つ */
 export interface MissingReview {
   transactions: Transaction[];
@@ -83,7 +76,7 @@ interface AppState {
 
   importProgress: ImportProgress | null;
   /** newDoubleCount：この取り込みで新しく見つかった二重計上の候補の件数。missing：今回の CSV にない明細 */
-  importSummary: (ImportSummary & { timing: ImportTiming; newDoubleCount: number; missing: MissingReview | null }) | null;
+  importSummary: (ImportSummary & { newDoubleCount: number; missing: MissingReview | null }) | null;
   /** 「CSV にない明細」の一覧を開いているか */
   missingReview: MissingReview | null;
 
@@ -223,7 +216,6 @@ export const useAppStore = create<AppState>((set, get) => ({
 
   importFiles: async (files) => {
     if (files.length === 0 || get().importProgress) return;
-    const t0 = performance.now();
     // 取り込みの前からあった二重計上の候補（取り込み後に「新しく見つかった件数」を出すため）
     const candidatesBefore = candidateKeys(get().doubleCount);
     const byId = new Map(get().transactions.map((t) => [t.id, t]));
@@ -253,7 +245,6 @@ export const useAppStore = create<AppState>((set, get) => ({
       // 画面の更新（進捗表示）のために、ときどき制御を戻す
       if (i % 5 === 4 || i === sorted.length - 1) await new Promise((r) => setTimeout(r, 0));
     }
-    const t1 = performance.now();
 
     // 2. まとめて保存する
     let saveFailed = false;
@@ -270,7 +261,6 @@ export const useAppStore = create<AppState>((set, get) => ({
         for (let i = 0; i < results.length; i++) if (results[i].ok) results[i] = failedResult(results[i].fileName, msg);
       }
     }
-    const t2 = performance.now();
 
     // 3. 画面のデータを更新する（保存に失敗したときはDBの内容に合わせ直す）
     if (saveFailed) {
@@ -283,7 +273,6 @@ export const useAppStore = create<AppState>((set, get) => ({
         ...withExclusions(sortByDateDesc([...byId.values()]), s.rules, s.dismissed),
       }));
     }
-    const t3 = performance.now();
     // 今回の CSV にない明細（保存に失敗したときは調べない）
     let missing: MissingReview | null = null;
     if (!saveFailed && changed.size > 0) {
@@ -296,7 +285,6 @@ export const useAppStore = create<AppState>((set, get) => ({
       importProgress: null,
       importSummary: {
         ...summarize(results),
-        timing: { read: t1 - t0, save: t2 - t1, finish: t3 - t2 },
         newDoubleCount: countNewCandidates(get().doubleCount, candidatesBefore),
         missing,
       },
