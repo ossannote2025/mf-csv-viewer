@@ -10,6 +10,7 @@ import type { Transaction } from '../../lib/types';
 import { useAppStore } from '../../store/useAppStore';
 import { TransactionDetail } from '../transactions/TransactionDetail';
 import { SpecialCandidatesSheet } from './SpecialCandidatesSheet';
+import { SpecialSettingsSheet } from './SpecialSettingsSheet';
 
 /**
  * 特別費（0.12.0）：月あたり積立目安・候補・年ごとの一覧・1〜12月のカレンダー。
@@ -21,9 +22,9 @@ export function SpecialView() {
   const special = useAppStore((s) => s.special);
   const notSpecial = useAppStore((s) => s.notSpecial);
   const settings = useAppStore((s) => s.specialSettings);
-  const setTab = useAppStore((s) => s.setTab);
   const [view, setView] = useState<'list' | 'calendar'>('list');
   const [candidatesOpen, setCandidatesOpen] = useState(false);
+  const [settingsOpen, setSettingsOpen] = useState(false);
   const [selected, setSelected] = useState<Transaction | null>(null);
 
   const items = useMemo(() => specialTransactions(transactions, special, excluded), [transactions, special, excluded]);
@@ -39,18 +40,23 @@ export function SpecialView() {
     <>
       <Card>
         <p className="text-sm font-bold text-muted">月あたり積立目安</p>
-        <p className="mt-1 flex items-baseline gap-1">
-          <span className="tabular text-2xl font-bold">{formatYen(Math.round(reserve?.monthly ?? 0))}</span>
-          <span className="text-sm text-muted">/ 月</span>
-        </p>
-        {reserve && (
+        {items.length === 0 ? (
+          // 特別費が1件もないうちは ¥0 を出さない（0.13.0。何かおかしいように見えるため）
+          <p className="mt-1 text-sm">特別費にした明細がまだないので、計算できません。</p>
+        ) : (
+          <p className="mt-1 flex items-baseline gap-1">
+            <span className="tabular text-2xl font-bold">{formatYen(Math.round(reserve?.monthly ?? 0))}</span>
+            <span className="text-sm text-muted">/ 月</span>
+          </p>
+        )}
+        {reserve && items.length > 0 && (
           <p className="tabular mt-1 text-xs leading-relaxed text-muted">
             直近{settings.years}年（{formatYmShort(reserve.fromYm)}〜{formatYmShort(reserve.toYm)}）の特別費の年平均 {formatYen(Math.round(reserve.yearlyAverage))} ÷ 12
             {reserve.months < settings.years * 12 && `。データのある${reserve.months}か月で計算しています`}
           </p>
         )}
-        <button type="button" onClick={() => setTab('settings')} className="mt-1 flex min-h-11 items-center gap-0.5 text-sm font-bold text-accent">
-          年数・候補の金額を設定で変える
+        <button type="button" onClick={() => setSettingsOpen(true)} className="mt-1 flex min-h-11 items-center gap-0.5 text-sm font-bold text-accent">
+          年数・候補にする金額を変える
           <ChevronRight className="size-4 shrink-0" />
         </button>
       </Card>
@@ -93,6 +99,7 @@ export function SpecialView() {
         <Calendar items={items} />
       )}
 
+      {settingsOpen && <SpecialSettingsSheet onClose={() => setSettingsOpen(false)} />}
       {candidatesOpen && <SpecialCandidatesSheet candidates={candidates} onClose={() => setCandidatesOpen(false)} />}
       <TransactionDetail t={selected} onClose={() => setSelected(null)} />
     </>

@@ -43,7 +43,6 @@ export function TransactionDetail({ t, onClose, onCreateRule }: Props) {
           </ul>
         </div>
       ) : null}
-      <SpecialSection key={t.id} t={t} />
       <dl className="mt-3 divide-y divide-line text-sm">
         {rows.map(([k, v]) => (
           <div key={k} className="flex min-h-11 items-center justify-between gap-4 py-2">
@@ -52,6 +51,7 @@ export function TransactionDetail({ t, onClose, onCreateRule }: Props) {
           </div>
         ))}
       </dl>
+      <SpecialSection key={t.id} t={t} />
       {onCreateRule && (
         <div className="mt-4 border-t border-line pt-3">
           <p className="mb-2 text-sm font-bold">この明細から除外ルールを作る</p>

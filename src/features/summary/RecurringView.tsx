@@ -1,5 +1,7 @@
 import { useMemo, useState } from 'react';
+import { ChevronRight } from '../../components/Icons';
 import { Card } from '../../components/Page';
+import { Sheet } from '../../components/Sheet';
 import { Toggle } from '../../components/Toggle';
 import { formatYm } from '../../lib/date';
 import { formatYen } from '../../lib/format';
@@ -20,6 +22,9 @@ export function RecurringView() {
   const g = useMemo(() => groupByChoice(items, choices), [items, choices]);
   const fixedCount = g.fixed.reduce((a, c) => a + c.items.length, 0);
   const fixedKeys = useMemo(() => new Set(choices.filter((c) => c.choice === 'fixed').map((c) => c.key)), [choices]);
+  const [candidatesOpen, setCandidatesOpen] = useState(false);
+  // 1件も「入れる」にしていないうちは ¥0 を出さない（0.13.0。何かおかしいように見えるため）
+  const noneChosen = !items.some((i) => fixedKeys.has(i.key));
 
   if (items.length === 0) {
     return (
@@ -34,29 +39,52 @@ export function RecurringView() {
     <>
       <Card>
         <p className="text-sm text-muted">毎月の固定費（月あたり）</p>
-        <p className="mt-1 flex items-baseline gap-1">
-          <span className="tabular text-2xl font-bold text-expense">{formatYen(g.monthlyTotal)}</span>
-          <span className="text-sm text-muted">/ 月</span>
-        </p>
-        <p className="tabular mt-1 text-sm">年間にすると {formatYen(g.monthlyTotal * 12)}</p>
-        <p className="mt-3 text-xs text-muted">
-          {fixedCount === 0 ? '下の候補から、固定費に入れるものを選んでください。' : `固定費に入れた${fixedCount}件の合計です。`}
-          {formatYm(latestYm)}までのデータから、{rulesText}
-          {special.size > 0 && '特別費にした明細は、固定費の金額に入れていません。'}
-        </p>
+        {noneChosen ? (
+          <p className="mt-1 text-sm">まだ固定費を選んでいません。下の「固定費の候補」から選ぶと、月あたりの合計が出ます。</p>
+        ) : (
+          <>
+            <p className="mt-1 flex items-baseline gap-1">
+              <span className="tabular text-2xl font-bold text-expense">{formatYen(g.monthlyTotal)}</span>
+              <span className="text-sm text-muted">/ 月</span>
+            </p>
+            <p className="tabular mt-1 text-sm">年間にすると {formatYen(g.monthlyTotal * 12)}</p>
+            <p className="mt-3 text-xs text-muted">
+              固定費に入れた{fixedCount}件の合計です（{formatYm(latestYm)}までのデータ）。
+              {special.size > 0 && '特別費にした明細は、固定費の金額に入れていません。'}
+            </p>
+          </>
+        )}
       </Card>
 
       {g.undecided.length > 0 && (
-        <Card title={`未確認の候補（${g.undecided.length}件）`}>
-          <p className="-mt-1 mb-2 text-xs text-muted">固定費に入れるかどうかを選んでください。あとから変えられます。</p>
-          <ul className="-mx-2 divide-y divide-line">
-            {g.undecided.map((item) => (
-              <li key={item.key}>
-                <Row item={item} control={<DecideButtons item={item} />} />
-              </li>
-            ))}
-          </ul>
-        </Card>
+        <button
+          type="button"
+          onClick={() => setCandidatesOpen(true)}
+          className="mx-4 mt-3 flex min-h-12 w-[calc(100%-2rem)] items-center justify-between gap-2 rounded-xl bg-warn-soft px-3 text-left text-sm font-bold text-warn-ink"
+        >
+          <span>
+            <span aria-hidden="true">☆ </span>固定費の候補 <span className="tabular">{g.undecided.length}</span>件
+          </span>
+          <ChevronRight className="size-5 shrink-0" />
+        </button>
+      )}
+      {candidatesOpen && (
+        <Sheet open title={`固定費の候補（${g.undecided.length}件）`} onClose={() => setCandidatesOpen(false)}>
+          <p className="text-xs leading-relaxed text-muted">
+            固定費に入れるかどうかを選んでください。あとから変えられます。{formatYm(latestYm)}までのデータから、{rulesText}
+          </p>
+          {g.undecided.length === 0 ? (
+            <p className="mt-4 text-sm">すべての候補を選び終えました。</p>
+          ) : (
+            <ul className="-mx-2 mt-2 divide-y divide-line">
+              {g.undecided.map((item) => (
+                <li key={item.key}>
+                  <Row item={item} control={<DecideButtons item={item} />} />
+                </li>
+              ))}
+            </ul>
+          )}
+        </Sheet>
       )}
 
       {g.fixed.length > 0 && (
