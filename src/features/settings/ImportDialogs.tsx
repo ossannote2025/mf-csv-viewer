@@ -1,4 +1,5 @@
 import { Sheet } from '../../components/Sheet';
+import { ChevronDown } from '../../components/Icons';
 import { encodingLabel } from '../../lib/encoding';
 import { formatYm } from '../../lib/date';
 import { formatCount } from '../../lib/format';
@@ -146,8 +147,11 @@ export function ImportDialogs() {
       )}
 
       {ok.length > 0 && (
-        <details className="mt-4 text-sm">
-          <summary className="flex min-h-11 cursor-pointer items-center text-muted">ファイルごとの内訳</summary>
+        <details className="group mt-4 text-sm">
+          <summary className="flex min-h-11 cursor-pointer list-none items-center justify-between gap-2 text-muted [&::-webkit-details-marker]:hidden">
+            ファイルごとの内訳
+            <ChevronDown className="size-5 shrink-0 transition-transform group-open:rotate-180" />
+          </summary>
           <ul className="divide-y divide-line">
             {ok.map((f) => (
               <li key={f.fileName} className="py-2">
