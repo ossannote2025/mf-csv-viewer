@@ -34,6 +34,11 @@ export default function App() {
     window.scrollTo(0, 0);
   }, [tab]);
 
+  // 最初の画面で取り込んだあと（スクロールした位置のまま明細に切り替わるので）も先頭に戻す
+  useEffect(() => {
+    window.scrollTo(0, 0);
+  }, [hasData]);
+
   let content;
   if (status === 'loading') {
     content = <p className="py-24 text-center text-muted">読み込み中…</p>;

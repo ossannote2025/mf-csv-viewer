@@ -99,16 +99,16 @@ export function TransactionsTab() {
           aria-label={`表示中の${filtered.length}件をCSVで書き出す`}
         >
           <DownloadIcon className="size-5" />
-          CSV
+          書き出し
         </button>
         <button
           type="button"
           onClick={() => setFilter({ showExcluded: !filter.showExcluded })}
-          className="flex h-11 items-center gap-1 px-2 text-sm"
+          className={`flex h-11 items-center gap-1 rounded-full px-3 text-sm ${filter.showExcluded ? 'bg-on-header/15' : ''}`}
           aria-pressed={filter.showExcluded}
         >
           {filter.showExcluded ? <EyeIcon className="size-5" /> : <EyeOffIcon className="size-5" />}
-          除外を{filter.showExcluded ? '表示中' : '非表示'}
+          除外も表示
         </button>
         </>
       }
