@@ -2,7 +2,7 @@ import { useMemo } from 'react';
 import { groupByMonth, listMonths } from '../lib/aggregate';
 import { useAppStore } from '../store/useAppStore';
 
-/** 月の一覧・月ごとの明細・選択中の月（集計タブとグラフタブで共有） */
+/** 月の一覧・月ごとの明細・選択中の月（集計タブの月・グラフで共有） */
 export function useMonthData() {
   const transactions = useAppStore((s) => s.transactions);
   const summaryYm = useAppStore((s) => s.summaryYm);

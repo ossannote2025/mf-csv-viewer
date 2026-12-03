@@ -18,7 +18,7 @@ export function TrendView() {
   const transactions = useAppStore((s) => s.transactions);
   const excluded = useAppStore((s) => s.excluded);
   const setSummaryYm = useAppStore((s) => s.setSummaryYm);
-  const setTab = useAppStore((s) => s.setTab);
+  const setSummaryMode = useAppStore((s) => s.setSummaryMode);
   const months = useRangeMonths();
   // 特別費は支出に含めたまま、棒の上に重ねて「うち特別費」として見せる（0.12.2。切り替えはなくした）
   const active = useActiveSpecial();
@@ -136,7 +136,7 @@ export function TrendView() {
                 key={p.ym}
                 onClick={() => {
                   setSummaryYm(p.ym);
-                  setTab('summary');
+                  setSummaryMode('month');
                 }}
                 className="h-11 cursor-pointer active:bg-bg"
               >

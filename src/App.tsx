@@ -1,4 +1,4 @@
-import { lazy, Suspense, useEffect } from 'react';
+import { useEffect } from 'react';
 import { Page } from './components/Page';
 import { TabBar } from './components/TabBar';
 import { UpdateBanner } from './components/UpdateBanner';
@@ -9,13 +9,10 @@ import { MissingSheet } from './features/settings/MissingSheet';
 import { RescueScreen } from './features/settings/RescueScreen';
 import { SettingsTab } from './features/settings/SettingsTab';
 import { SummaryTab } from './features/summary/SummaryTab';
+import { ReviewTab } from './features/review/ReviewTab';
 import { TransactionsTab } from './features/transactions/TransactionsTab';
 import { MonthlyPrintReport } from './features/report/MonthlyPrintReport';
 import { useAppStore } from './store/useAppStore';
-
-// グラフ（Recharts）は大きいので、グラフタブを開いたときに読み込む
-const ChartsTab = lazy(() => import('./features/charts/ChartsTab'));
-
 
 export default function App() {
   const status = useAppStore((s) => s.status);
@@ -52,11 +49,7 @@ export default function App() {
     );
   } else {
     content =
-      tab === 'transactions' ? <TransactionsTab /> : tab === 'charts' ? (
-        <Suspense fallback={<p className="py-24 text-center text-muted">読み込み中…</p>}>
-          <ChartsTab />
-        </Suspense>
-      ) : tab === 'summary' ? <SummaryTab /> : <SettingsTab />;
+      tab === 'transactions' ? <TransactionsTab /> : tab === 'summary' ? <SummaryTab /> : tab === 'review' ? <ReviewTab /> : <SettingsTab />;
   }
 
   return (

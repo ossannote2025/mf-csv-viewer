@@ -13,9 +13,12 @@ import { saveFile } from '../lib/saveFile';
 import { isSampleId, isSampleImport } from '../lib/sample';
 import { countInSpans, findMissing, looksLikeDeletedInSource, type DateSpan } from '../lib/missing';
 
-export type Tab = 'transactions' | 'charts' | 'summary' | 'settings';
-export type ChartView = 'breakdown' | 'trend' | 'category';
-export type SummaryMode = 'month' | 'year' | 'recurring' | 'special';
+/** 0.14.0：グラフタブを集計に入れ、固定費・特別費・二重計上を「見直し」タブに集めた */
+export type Tab = 'transactions' | 'summary' | 'review' | 'settings';
+/** 集計タブの切り替え（期間を振り返る） */
+export type SummaryMode = 'month' | 'year' | 'trend' | 'category';
+/** 見直しタブの切り替え（候補を見て選ぶ作業） */
+export type ReviewMode = 'recurring' | 'special' | 'doubleCount';
 
 export interface ImportProgress {
   /** read: ファイルの読み込み・解析中、save: 保存中 */
@@ -63,10 +66,10 @@ interface AppState {
 
   tab: Tab;
   filter: TransactionFilter;
-  /** 集計タブ・グラフタブで選択中の月 */
+  /** 集計タブで選択中の月 */
   summaryYm?: string;
-  chartView: ChartView;
   summaryMode: SummaryMode;
+  reviewMode: ReviewMode;
   /** 年間レポートで選択中の年 */
   reportYear?: string;
   /** グラフの期間（既定は直近12か月） */
@@ -87,8 +90,8 @@ interface AppState {
   /** 条件を指定して明細タブを開く */
   showTransactions: (filter: Partial<TransactionFilter>) => void;
   setSummaryYm: (ym: string) => void;
-  setChartView: (v: ChartView) => void;
   setSummaryMode: (m: SummaryMode) => void;
+  setReviewMode: (m: ReviewMode) => void;
   /** 明細に特別費の印を付ける（true：特別費、false：特別費にしない、null：印を外す） */
   setSpecial: (ids: string[], value: boolean | null) => Promise<void>;
   setSpecialSettings: (patch: Partial<SpecialSettings>) => Promise<void>;
@@ -155,8 +158,8 @@ export const useAppStore = create<AppState>((set, get) => ({
   persisted: null,
   tab: 'transactions',
   filter: EMPTY_FILTER,
-  chartView: 'breakdown',
   summaryMode: 'month',
+  reviewMode: 'recurring',
   chartRange: '12m',
   reportYm: null,
   importProgress: null,
@@ -188,8 +191,8 @@ export const useAppStore = create<AppState>((set, get) => ({
   resetFilter: () => set((s) => ({ filter: { ...EMPTY_FILTER, showExcluded: s.filter.showExcluded } })),
   showTransactions: (patch) => set((s) => ({ tab: 'transactions', filter: { ...EMPTY_FILTER, showExcluded: s.filter.showExcluded, ...patch } })),
   setSummaryYm: (ym) => set({ summaryYm: ym }),
-  setChartView: (chartView) => set({ chartView }),
   setSummaryMode: (summaryMode) => set({ summaryMode }),
+  setReviewMode: (reviewMode) => set({ reviewMode }),
 
   setSpecial: async (ids, value) => {
     if (ids.length === 0) return;

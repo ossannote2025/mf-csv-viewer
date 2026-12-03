@@ -26,17 +26,22 @@ type View = 'withdrawal' | 'duplicate';
 /** 一度に表示する候補の数（候補が多くても一覧が重くならないように） */
 const PAGE_SIZE = 30;
 
-/** 二重計上の候補の一覧（設定タブ・集計タブ・取り込み結果から開く） */
+/** 二重計上の候補の一覧のシート（集計タブの月・取り込み結果から開く。月を指定するとその月の候補だけ） */
 export function DoubleCountSheet() {
   const sheet = useAppStore((s) => s.doubleCountSheet);
+  const close = useAppStore((s) => s.closeDoubleCount);
   if (!sheet) return null;
-  // 開くたびに切り替えの状態を初期化する
-  return <DoubleCountSheetBody key={sheet.ym ?? 'all'} ym={sheet.ym} />;
+  return (
+    <Sheet open title={sheet.ym ? `二重計上の候補（${formatYm(sheet.ym)}）` : '二重計上の候補'} onClose={close}>
+      {/* 開くたびに切り替えの状態を初期化する */}
+      <DoubleCountPanel key={sheet.ym ?? 'all'} ym={sheet.ym} />
+    </Sheet>
+  );
 }
 
-function DoubleCountSheetBody({ ym }: { ym?: string }) {
+/** 二重計上の候補の一覧の中身（見直しタブにそのまま置き、シートでも使う） */
+export function DoubleCountPanel({ ym }: { ym?: string }) {
   const all = useAppStore((s) => s.doubleCount);
-  const close = useAppStore((s) => s.closeDoubleCount);
   const rules = useAppStore((s) => s.rules);
   const transactions = useAppStore((s) => s.transactions);
   const addRules = useAppStore((s) => s.addRules);
@@ -60,7 +65,7 @@ function DoubleCountSheetBody({ ym }: { ym?: string }) {
   };
 
   return (
-    <Sheet open title={ym ? `二重計上の候補（${formatYm(ym)}）` : '二重計上の候補'} onClose={close}>
+    <>
       <p className="mb-3 text-xs leading-relaxed text-muted">
         振替になっていないカードの引き落としや、通販サイトとカードの両方に入った買い物の候補です。除外すると、除外ルールが作られます（データは消えません）。
       </p>
@@ -148,7 +153,7 @@ function DoubleCountSheetBody({ ym }: { ym?: string }) {
           setPending(null);
         }}
       />
-    </Sheet>
+    </>
   );
 }
 
