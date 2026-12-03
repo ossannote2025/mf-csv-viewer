@@ -113,23 +113,31 @@ try {
   await page.addStyleTag({ content: 'input::-webkit-search-cancel-button{display:none}' });
   await shot('transactions');
 
-  await tab('グラフ');
-  await tab('内訳');
+  await tab('集計');
+  await tab('月');
+  await shot('monthly');
+
+  // 月の画面の内訳（ドーナツグラフ）まで下げて撮る
+  await page.getByText('支出の内訳（大項目）').waitFor();
+  await page.evaluate(() => {
+    const h = [...document.querySelectorAll('h2')].find((e) => e.textContent === '支出の内訳（大項目）');
+    const header = document.querySelector('header');
+    if (h) window.scrollTo(0, h.getBoundingClientRect().top + window.scrollY - (header?.offsetHeight ?? 0) - 16);
+  });
   await shot('breakdown');
 
   await tab('推移');
   await shot('trend');
 
-  await tab('集計');
-  await tab('月次');
-  await shot('monthly');
-
-  await tab('年間レポート');
+  await tab('年');
   await shot('year-report');
 
   // 固定費：家賃・光熱費・携帯などは「入れる」、それ以外の候補は「入れない」にしてから撮る
+  await tab('見直し');
   await tab('固定費');
   const FIXED = /家賃|電力|ガス|水道|モバイル/;
+  // 候補は「固定費の候補」の帯から開くシートにある（0.13.0）
+  await page.getByRole('button', { name: /固定費の候補/ }).click();
   for (;;) {
     const btn = page.getByRole('button', { name: /を固定費に入れる$/ }).first();
     if ((await btn.count()) === 0) break;
@@ -138,6 +146,7 @@ try {
     else await page.getByRole('button', { name: label.replace(/入れる$/, '入れない') }).click();
     await page.waitForTimeout(100);
   }
+  await page.getByRole('dialog').getByRole('button', { name: '閉じる' }).click();
   await page.evaluate(() => window.scrollTo(0, 0));
   await shot('recurring');
 } finally {

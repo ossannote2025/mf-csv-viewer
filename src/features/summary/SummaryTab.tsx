@@ -1,9 +1,7 @@
-import { useMemo } from 'react';
+import { lazy, Suspense, useMemo } from 'react';
 import { Amount } from '../../components/Amount';
 import { Segmented } from '../../components/Chips';
 import { YearReport } from './YearReport';
-import { RecurringView } from './RecurringView';
-import { SpecialView } from '../special/SpecialView';
 import { ChangeLegend, ChangeText } from '../../components/ChangeText';
 import { MonthPicker } from '../../components/MonthPicker';
 import { PeriodSwipeArea } from '../../components/PeriodSwipeArea';
@@ -21,6 +19,14 @@ import { specialSum } from '../../lib/special';
 import { useActiveSpecial } from '../../hooks/useActiveSpecial';
 import { SpecialNote } from '../special/SpecialNote';
 
+// グラフ（Recharts）は大きいので、使う画面を開いたときに読み込む
+const BreakdownCard = lazy(() => import('../charts/BreakdownView').then((m) => ({ default: m.BreakdownCard })));
+const TrendView = lazy(() => import('../charts/TrendView').then((m) => ({ default: m.TrendView })));
+const CategoryView = lazy(() => import('../charts/CategoryView').then((m) => ({ default: m.CategoryView })));
+
+const loading = <p className="py-24 text-center text-muted">読み込み中…</p>;
+
+/** 集計タブ（0.14.0 でグラフタブをまとめた）：月・年・推移・カテゴリ */
 export function SummaryTab() {
   const mode = useAppStore((s) => s.summaryMode);
   const setMode = useAppStore((s) => s.setSummaryMode);
@@ -33,15 +39,21 @@ export function SummaryTab() {
           onChange={setMode}
           tone="onHeader"
           options={[
-            { value: 'month', label: '月次' },
-            { value: 'year', label: '年間' },
-            { value: 'recurring', label: '固定費' },
-            { value: 'special', label: '特別費' },
+            { value: 'month', label: '月' },
+            { value: 'year', label: '年' },
+            { value: 'trend', label: '推移' },
+            { value: 'category', label: 'カテゴリ' },
           ]}
         />
       }
     >
-      {mode === 'month' ? <MonthlyReport /> : mode === 'year' ? <YearReport /> : mode === 'recurring' ? <RecurringView /> : <SpecialView />}
+      {mode === 'month' ? (
+        <MonthlyReport />
+      ) : mode === 'year' ? (
+        <YearReport />
+      ) : (
+        <Suspense fallback={loading}>{mode === 'trend' ? <TrendView /> : <CategoryView />}</Suspense>
+      )}
     </Page>
   );
 }
@@ -91,8 +103,6 @@ function MonthlyReport() {
   const { cur, prev, lastYear } = calc;
   const sum = cur.sum;
   const monthSpecial = specialSum(byMonth.get(ym) ?? [], active);
-  const cats = [...cur.cats.entries()].map(([name, amount]) => ({ name, amount }));
-  const maxCat = cats[0]?.amount ?? 0;
 
   const compareRows: { label: string; key: 'income' | 'expense' | 'balance' }[] = [
     { label: '収入', key: 'income' },
@@ -137,6 +147,10 @@ function MonthlyReport() {
         </button>
       </Card>
 
+      <Suspense fallback={<div className="mx-4 mt-4 h-96 rounded-2xl bg-surface shadow-sm" />}>
+        <BreakdownCard ym={ym} prevCats={prev?.cats ?? null} />
+      </Suspense>
+
       <Card title="前月・前年同月との比較">
         <table className="tabular w-full text-sm">
           <thead>
@@ -163,39 +177,6 @@ function MonthlyReport() {
         <ChangeLegend />
       </Card>
 
-      <Card title="支出の内訳（大項目）">
-        {cats.length === 0 ? (
-          <p className="text-sm text-muted">この月の支出はありません。</p>
-        ) : (
-          <ul className="-mx-2">
-            {cats.map((c) => (
-              <li key={c.name}>
-                <button
-                  type="button"
-                  onClick={() => showTransactions({ ...monthRange(ym), large: [c.name], flow: 'expense' })}
-                  className="w-full rounded-lg px-2 py-2 text-left active:bg-bg"
-                >
-                  <div className="flex items-baseline justify-between gap-2 text-sm">
-                    <span className="truncate font-medium">{c.name}</span>
-                    <span className="tabular shrink-0">
-                      {formatYen(c.amount)}
-                      <span className="ml-2 inline-block w-12 text-right text-xs text-muted">
-                        {sum.expense > 0 ? `${Math.round((c.amount / sum.expense) * 1000) / 10}%` : ''}
-                      </span>
-                    </span>
-                  </div>
-                  <div className="mt-1 h-1.5 overflow-hidden rounded-full bg-bg">
-                    <div className="h-full rounded-full bg-expense/70" style={{ width: `${maxCat ? (c.amount / maxCat) * 100 : 0}%` }} />
-                  </div>
-                  <p className="mt-1 text-right text-[11px] text-muted">
-                    前月比 <ChangeText c={change(c.amount, prev ? prev.cats.get(c.name) ?? 0 : undefined)} kind="expense" showRatio={false} />
-                  </p>
-                </button>
-              </li>
-            ))}
-          </ul>
-        )}
-      </Card>
     </PeriodSwipeArea>
   );
 }
