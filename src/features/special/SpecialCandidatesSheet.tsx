@@ -70,7 +70,7 @@ export function SpecialCandidatesSheet({ candidates, onClose }: { candidates: Sp
       )}
       <NotSpecialList />
       <p className="mt-3 text-xs leading-relaxed text-muted">
-        候補の条件：{formatYen(threshold)}以上（設定タブで変更）／大項目「特別な支出」、中項目が保険・税・車検など／同じ内容がデータ全体で年1回程度（この2つは{formatYen(MIN_SPECIAL_AMOUNT)}以上）。振替・除外した明細と、1年に5か月以上出ている毎月の支払いは出しません。
+        候補の条件：{formatYen(threshold)}以上（特別費の画面の「年数・候補にする金額を変える」で変更）／大項目「特別な支出」、中項目が保険・税・車検など／同じ内容がデータ全体で年1回程度（この2つは{formatYen(MIN_SPECIAL_AMOUNT)}以上）。振替・除外した明細と、1年に5か月以上出ている毎月の支払いは出しません。
       </p>
     </Sheet>
   );

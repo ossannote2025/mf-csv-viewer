@@ -13,12 +13,14 @@ import { RecurringView } from '../summary/RecurringView';
 export function ReviewTab() {
   const mode = useAppStore((s) => s.reviewMode);
   const setMode = useAppStore((s) => s.setReviewMode);
-  const doubleCount = useAppStore((s) => countCandidates(s.doubleCount).total);
-  const options: { value: ReviewMode; label: string }[] = [
+  const hasDoubleCount = useAppStore((s) => countCandidates(s.doubleCount).total > 0);
+  const options: { value: ReviewMode; label: string; dot?: string }[] = [
     { value: 'recurring', label: '固定費' },
     { value: 'special', label: '特別費' },
-    // 候補があるときは件数を添える（タブの印だけでは、どこに候補があるか分からないため）
-    { value: 'doubleCount', label: doubleCount > 0 ? `二重計上 ${doubleCount}` : '二重計上' },
+    // 候補があるときは印を付ける（0.14.1）。下のメニューの印と同じく、合計が間違っているかもしれない二重計上だけ。
+    // 固定費・特別費は選ばなくても合計は正しいので付けない（3つとも付くとにぎやかになるだけ。ユーザーが選択）。
+    // 件数は出さない（引き落としは明細ごとに数えるので、169 のような大きな数になるため）
+    { value: 'doubleCount', label: '二重計上', dot: hasDoubleCount ? '候補があります' : undefined },
   ];
   return (
     <Page title="見直し" sub={<Segmented value={mode} onChange={setMode} tone="onHeader" options={options} />}>

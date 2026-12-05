@@ -30,7 +30,7 @@ export function Chips({ options, selected, onChange }: Props) {
 
 interface SegProps<T extends string> {
   value: T;
-  options: { value: T; label: string }[];
+  options: { value: T; label: string; /** 名前の右に小さな印を付ける（読み上げ用の説明） */ dot?: string }[];
   onChange: (v: T) => void;
   /** onHeader: 濃紺のヘッダーの中に置くときの配色 */
   tone?: 'default' | 'onHeader';
@@ -57,6 +57,7 @@ export function Segmented<T extends string>({ value, options, onChange, tone = '
           }`}
         >
           {o.label}
+          {o.dot && <span className="ml-1 inline-block size-2 rounded-full bg-amber-500 align-[0.2em]" role="img" aria-label={o.dot} />}
         </button>
       ))}
     </div>
