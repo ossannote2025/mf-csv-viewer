@@ -1,6 +1,6 @@
 @import 'tailwindcss';
 
-/* 色はすべて変数で定義（フェーズ3のダークモードで上書きする） */
+/* 色はすべて変数で定義 */
 @theme static {
   --color-bg: #f4f4f5;
   --color-surface: #ffffff;
@@ -32,38 +32,9 @@
   --font-sans: -apple-system, BlinkMacSystemFont, 'Hiragino Sans', 'Hiragino Kaku Gothic ProN', 'Noto Sans JP', 'Yu Gothic UI', 'Meiryo', sans-serif;
 }
 
-/* ダークモード：iPhoneの設定（外観モード）に追従する */
+/* 明るいモードだけ（0.15.0。端末がダークモードでも明るい表示のまま） */
 :root {
-  color-scheme: light dark;
-}
-@media (prefers-color-scheme: dark) {
-  :root {
-    --color-bg: #09090b;
-    --color-surface: #18181b;
-    --color-line: #2e2e33;
-    --color-ink: #f4f4f5;
-    --color-muted: #a1a1aa;
-    --color-accent: #9db4d6;
-    --color-accent-soft: #1e2d42;
-    --color-on-accent: #0f1b2b;
-    --color-header: #172638;
-    --color-on-header: #f4f6f9;
-    --color-header-ink: #1f3a5f;
-    --color-income: #22c55e;
-    --color-expense: #f87171;
-    --color-danger: #ef4444;
-    /* 明るい赤の上の白文字は 3.76:1 しかないので、ダークでは濃い文字にする */
-    --color-on-danger: #1c0606;
-    --color-danger-soft: #3b1414;
-    --color-warn-soft: #3a2a0a;
-    --color-warn-ink: #fcd34d;
-    --color-excluded: #111113;
-    --color-badge: #2e2e33;
-    --color-badge-ink: #d4d4d8;
-    --color-toggle-off: #3f3f46;
-    --color-hover: rgb(255 255 255 / 0.08);
-    --color-raised: #3f3f46;
-  }
+  color-scheme: light;
 }
 
 html,
