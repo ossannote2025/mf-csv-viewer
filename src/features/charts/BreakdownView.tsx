@@ -9,7 +9,6 @@ import { monthRange } from '../../lib/filter';
 import { formatYen } from '../../lib/format';
 import { change } from '../../lib/series';
 import { categoryColor, rankIndex, shadeColor } from '../../lib/categoryColors';
-import { usePrefersDark } from '../../hooks/usePrefersDark';
 import { useMonthData } from '../../hooks/useMonthData';
 import { useAppStore } from '../../store/useAppStore';
 import { useActiveSpecial } from '../../hooks/useActiveSpecial';
@@ -32,7 +31,6 @@ export function BreakdownCard({ ym, prevCats }: { ym: string; prevCats: Map<stri
     () => (large ? expenseByCategory(list.filter((t) => t.large === large), excluded, 'middle') : expenseByCategory(list, excluded, 'large')),
     [list, excluded, large],
   );
-  const dark = usePrefersDark();
   // 中項目は親の大項目の色を明るさ違いで使う。明るさは全期間の金額順で中項目ごとに固定
   const middleRank = useMemo(
     () => (large ? rankIndex(expenseByCategory(transactions.filter((t) => t.large === large), excluded, 'middle')) : null),
@@ -44,7 +42,7 @@ export function BreakdownCard({ ym, prevCats }: { ym: string; prevCats: Map<stri
   const maxAmount = cats[0]?.amount || 1;
   // 色はカテゴリ名に固定（金額の順位では変わらない）
   const colorOf = (name: string) =>
-    large ? shadeColor(categoryColor(large, dark), middleRank?.get(name) ?? 0) : categoryColor(name, dark);
+    large ? shadeColor(categoryColor(large), middleRank?.get(name) ?? 0) : categoryColor(name);
   const slices = cats.map((c) => ({ name: c.name, amount: c.amount, color: colorOf(c.name) }));
 
   const select = (name: string) => {

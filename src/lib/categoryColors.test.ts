@@ -23,11 +23,6 @@ describe('カテゴリ色', () => {
     const colors = Object.values(CATEGORY_COLORS);
     expect(new Set(colors).size).toBe(colors.length);
   });
-  it('ダークモードは白を18%混ぜる', () => {
-    expect(categoryColor('食費', true)).toBe('#6185AF');
-    expect(categoryColor('特別な支出', true)).toBe('#CDB178');
-    expect(categoryColor('未定義', true)).toBe(mix('#A3A29C', 0.18));
-  });
   it('mix は白・黒を混ぜる', () => {
     expect(mix('#000000', 0.5)).toBe('#808080');
     expect(mix('#FFFFFF', -1)).toBe('#000000');

@@ -47,10 +47,9 @@ export function mix(hex: string, ratio: number): string {
   return toHex(c.map((v) => v + (target - v) * r) as RGB);
 }
 
-/** 大項目の色。dark=true でダークモード用（白を18%混ぜる） */
-export function categoryColor(name: string, dark = false): string {
-  const base = CATEGORY_COLORS[name] ?? DEFAULT_CATEGORY_COLOR;
-  return dark ? mix(base, 0.18) : base;
+/** 大項目の色 */
+export function categoryColor(name: string): string {
+  return CATEGORY_COLORS[name] ?? DEFAULT_CATEGORY_COLOR;
 }
 
 /**
