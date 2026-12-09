@@ -26,9 +26,18 @@ export default function App() {
     void init();
   }, [init]);
 
-  // タブを切り替えたら先頭に戻す
+  // タブを切り替えたら先頭に戻す。明細タブの「‹ 集計」で戻ったときは、移る前の位置に戻す（0.16.0）
   useEffect(() => {
-    window.scrollTo(0, 0);
+    const { restoreScroll, clearRestoreScroll } = useAppStore.getState();
+    if (restoreScroll === null) {
+      window.scrollTo(0, 0);
+      return;
+    }
+    clearRestoreScroll();
+    window.scrollTo(0, restoreScroll);
+    // グラフなどの高さが決まるのを待ってから、もう一度合わせる
+    const id = requestAnimationFrame(() => requestAnimationFrame(() => window.scrollTo(0, restoreScroll)));
+    return () => cancelAnimationFrame(id);
   }, [tab]);
 
   // 最初の画面で取り込んだあと（スクロールした位置のまま明細に切り替わるので）も先頭に戻す
