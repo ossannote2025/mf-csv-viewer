@@ -1,4 +1,4 @@
-import { normalizeForSearch } from './format';
+import { formatYen, normalizeForSearch } from './format';
 import type { ExclusionMap, Transaction } from './types';
 
 export interface TransactionFilter {
@@ -87,4 +87,41 @@ export function monthRange(ym: string): { dateFrom: string; dateTo: string } {
   const [y, m] = ym.split('-').map(Number);
   const last = new Date(Date.UTC(y, m, 0)).getUTCDate();
   return { dateFrom: `${ym}-01`, dateTo: `${ym}-${String(last).padStart(2, '0')}` };
+}
+
+/** 絞り込みの条件を1つずつ表すチップ（明細タブの検索欄の下。0.16.0）。clear はその条件だけを外す変更 */
+export interface FilterChip {
+  key: string;
+  label: string;
+  clear: Partial<TransactionFilter>;
+}
+
+const slash = (d: string) => d.replaceAll('-', '/');
+
+/** 期間の表示：月全体なら「2026年10月」、年全体なら「2026年」、それ以外は「2026/10/01〜2026/12/31」 */
+export function periodLabel(from: string, to: string): string {
+  if (from && to) {
+    const ym = from.slice(0, 7);
+    const r = monthRange(ym);
+    if (from === r.dateFrom && to === r.dateTo) return `${ym.slice(0, 4)}年${Number(ym.slice(5, 7))}月`;
+    const y = from.slice(0, 4);
+    if (from === `${y}-01-01` && to === `${y}-12-31`) return `${y}年`;
+  }
+  return `${from ? slash(from) : ''}〜${to ? slash(to) : ''}`;
+}
+
+/** キーワード（検索欄に見えている）と固定費の帯（pinned）以外の条件をチップにする */
+export function filterChips(f: TransactionFilter): FilterChip[] {
+  const chips: FilterChip[] = [];
+  if (f.dateFrom || f.dateTo) chips.push({ key: 'date', label: periodLabel(f.dateFrom, f.dateTo), clear: { dateFrom: '', dateTo: '' } });
+  for (const v of f.large) chips.push({ key: `large:${v}`, label: v, clear: { large: f.large.filter((x) => x !== v) } });
+  for (const v of f.middle) chips.push({ key: `middle:${v}`, label: v, clear: { middle: f.middle.filter((x) => x !== v) } });
+  for (const v of f.institutions) chips.push({ key: `inst:${v}`, label: v, clear: { institutions: f.institutions.filter((x) => x !== v) } });
+  if (f.flow !== 'all') chips.push({ key: 'flow', label: f.flow === 'expense' ? '支出' : '収入', clear: { flow: 'all' } });
+  if (f.amountMin !== undefined || f.amountMax !== undefined) {
+    const min = f.amountMin !== undefined ? formatYen(f.amountMin) : '';
+    const max = f.amountMax !== undefined ? formatYen(f.amountMax) : '';
+    chips.push({ key: 'amount', label: `${min}〜${max}`, clear: { amountMin: undefined, amountMax: undefined } });
+  }
+  return chips;
 }

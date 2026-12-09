@@ -66,9 +66,15 @@ interface AppState {
 
   tab: Tab;
   filter: TransactionFilter;
+  /** 集計・見直しから明細に移ったときの戻り先（タブとスクロール位置）。明細タブのヘッダーに「‹ 集計」を出す。タブを切り替えたら消す（0.16.0） */
+  returnTo: { tab: Tab; scrollY: number } | null;
+  /** タブを切り替えたあとに戻すスクロール位置（戻るボタンで使う。App が読んで消す） */
+  restoreScroll: number | null;
   /** 集計タブで選択中の月 */
   summaryYm?: string;
   summaryMode: SummaryMode;
+  /** 集計タブの「月」の内訳で開いている大項目（null は大項目の一覧）。明細から「‹ 集計」で戻ったときも残すためストアに置く。タブ・画面を切り替えたら戻す */
+  breakdownLarge: string | null;
   reviewMode: ReviewMode;
   /** 年間レポートで選択中の年 */
   reportYear?: string;
@@ -89,8 +95,12 @@ interface AppState {
   resetFilter: () => void;
   /** 条件を指定して明細タブを開く */
   showTransactions: (filter: Partial<TransactionFilter>) => void;
+  /** 明細タブから、移ってくる前の画面に戻る */
+  goBack: () => void;
+  clearRestoreScroll: () => void;
   setSummaryYm: (ym: string) => void;
   setSummaryMode: (m: SummaryMode) => void;
+  setBreakdownLarge: (large: string | null) => void;
   setReviewMode: (m: ReviewMode) => void;
   /** 明細に特別費の印を付ける（true：特別費、false：特別費にしない、null：印を外す） */
   setSpecial: (ids: string[], value: boolean | null) => Promise<void>;
@@ -158,7 +168,10 @@ export const useAppStore = create<AppState>((set, get) => ({
   persisted: null,
   tab: 'transactions',
   filter: EMPTY_FILTER,
+  returnTo: null,
+  restoreScroll: null,
   summaryMode: 'month',
+  breakdownLarge: null,
   reviewMode: 'recurring',
   chartRange: '12m',
   reportYm: null,
@@ -186,12 +199,21 @@ export const useAppStore = create<AppState>((set, get) => ({
     await get().init();
   },
 
-  setTab: (tab) => set({ tab }),
+  setTab: (tab) => set({ tab, returnTo: null, breakdownLarge: null }),
   setFilter: (patch) => set((s) => ({ filter: { ...s.filter, ...patch } })),
   resetFilter: () => set((s) => ({ filter: { ...EMPTY_FILTER, showExcluded: s.filter.showExcluded } })),
-  showTransactions: (patch) => set((s) => ({ tab: 'transactions', filter: { ...EMPTY_FILTER, showExcluded: s.filter.showExcluded, ...patch } })),
+  showTransactions: (patch) =>
+    set((s) => ({
+      tab: 'transactions',
+      filter: { ...EMPTY_FILTER, showExcluded: s.filter.showExcluded, ...patch },
+      returnTo: s.tab === 'transactions' ? s.returnTo : { tab: s.tab, scrollY: window.scrollY },
+    })),
+  goBack: () =>
+    set((s) => (s.returnTo ? { tab: s.returnTo.tab, restoreScroll: s.returnTo.scrollY, returnTo: null } : {})),
+  clearRestoreScroll: () => set({ restoreScroll: null }),
   setSummaryYm: (ym) => set({ summaryYm: ym }),
-  setSummaryMode: (summaryMode) => set({ summaryMode }),
+  setSummaryMode: (summaryMode) => set({ summaryMode, breakdownLarge: null }),
+  setBreakdownLarge: (breakdownLarge) => set({ breakdownLarge }),
   setReviewMode: (reviewMode) => set({ reviewMode }),
 
   setSpecial: async (ids, value) => {
@@ -364,7 +386,7 @@ export const useAppStore = create<AppState>((set, get) => ({
   deleteAll: async () => {
     await repo.deleteAllData();
     const data = await repo.loadAll();
-    set({ meta: {}, imports: [], recurringChoices: [], ...withSpecial([]), specialSettings: DEFAULT_SPECIAL_SETTINGS, filter: EMPTY_FILTER, summaryYm: undefined, doubleCountSheet: null, missingReview: null, reportYm: null, ...withExclusions([], data.rules, []) });
+    set({ meta: {}, imports: [], recurringChoices: [], ...withSpecial([]), specialSettings: DEFAULT_SPECIAL_SETTINGS, filter: EMPTY_FILTER, returnTo: null, summaryYm: undefined, doubleCountSheet: null, missingReview: null, reportYm: null, ...withExclusions([], data.rules, []) });
   },
 
   deleteSample: async () => {
@@ -373,6 +395,7 @@ export const useAppStore = create<AppState>((set, get) => ({
       imports: s.imports.filter((r) => !isSampleImport(r)),
       ...withSpecial(s.specialFlags.filter((f) => !isSampleId(f.id))),
       // サンプルの月・明細を指したままにならないように、表示の状態を戻す
+      returnTo: null,
       filter: { ...EMPTY_FILTER, showExcluded: s.filter.showExcluded },
       summaryYm: undefined,
       doubleCountSheet: null,

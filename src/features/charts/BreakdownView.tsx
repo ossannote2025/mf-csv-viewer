@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useMemo } from 'react';
 import { Cell, Pie, PieChart, ResponsiveContainer } from 'recharts';
 import { ChangeText } from '../../components/ChangeText';
 import { ChevronLeft, ChevronRight } from '../../components/Icons';
@@ -23,7 +23,8 @@ export function BreakdownCard({ ym, prevCats }: { ym: string; prevCats: Map<stri
   const { transactions, byMonth } = useMonthData();
   const excluded = useAppStore((s) => s.excluded);
   const showTransactions = useAppStore((s) => s.showTransactions);
-  const [large, setLarge] = useState<string | null>(null);
+  const large = useAppStore((s) => s.breakdownLarge);
+  const setLarge = useAppStore((s) => s.setBreakdownLarge);
   const active = useActiveSpecial();
 
   const list = useMemo(() => (ym ? byMonth.get(ym) ?? [] : []), [byMonth, ym]);

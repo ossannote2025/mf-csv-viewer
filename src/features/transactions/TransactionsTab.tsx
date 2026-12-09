@@ -6,7 +6,7 @@ import { exportFileName, toCsv } from '../../lib/exportCsv';
 import { saveFile } from '../../lib/saveFile';
 import { Page } from '../../components/Page';
 import { totals } from '../../lib/aggregate';
-import { activeFilterCount, applyFilter } from '../../lib/filter';
+import { activeFilterCount, applyFilter, filterChips, type TransactionFilter } from '../../lib/filter';
 import { formatCount, formatYen } from '../../lib/format';
 import type { ExclusionRule, RuleConditions, Transaction } from '../../lib/types';
 import { Sheet } from '../../components/Sheet';
@@ -19,6 +19,18 @@ import { useAppStore } from '../../store/useAppStore';
 import { FilterSheet } from './FilterSheet';
 import { TransactionDetail } from './TransactionDetail';
 
+/** チップの「すべて解除」：キーワード・固定費の帯・除外も表示はそのまま */
+const CLEAR_CONDITIONS: Partial<TransactionFilter> = {
+  dateFrom: '',
+  dateTo: '',
+  large: [],
+  middle: [],
+  institutions: [],
+  flow: 'all',
+  amountMin: undefined,
+  amountMax: undefined,
+};
+
 type Item = { kind: 'day'; date: string; sum: number } | { kind: 'tx'; t: Transaction };
 
 export function TransactionsTab() {
@@ -29,6 +41,8 @@ export function TransactionsTab() {
   const filter = useAppStore((s) => s.filter);
   const resetFilter = useAppStore((s) => s.resetFilter);
   const setFilter = useAppStore((s) => s.setFilter);
+  const returnTo = useAppStore((s) => s.returnTo);
+  const goBack = useAppStore((s) => s.goBack);
   const [filterOpen, setFilterOpen] = useState(false);
   const [selected, setSelected] = useState<Transaction | null>(null);
   const [newRule, setNewRule] = useState<ExclusionRule | null>(null);
@@ -62,11 +76,13 @@ export function TransactionsTab() {
 
   const listRef = useRef<HTMLDivElement>(null);
   const [scrollMargin, setScrollMargin] = useState(0);
-  // 上の帯（固定費から開いたとき）の有無で一覧の位置が変わるので、測り直す
+  const chips = useMemo(() => filterChips(filter), [filter]);
+  // 上の帯（固定費から開いたとき）・条件のチップの有無で一覧の位置が変わるので、測り直す
   const hasPinned = !!filter.pinned;
+  const hasChips = chips.length > 0;
   useLayoutEffect(() => {
     setScrollMargin(listRef.current?.offsetTop ?? 0);
-  }, [hasPinned]);
+  }, [hasPinned, hasChips]);
 
   const virtualizer = useWindowVirtualizer({
     count: items.length,
@@ -85,6 +101,7 @@ export function TransactionsTab() {
   return (
     <Page
       title="明細"
+      back={returnTo ? { label: returnTo.tab === 'review' ? '見直し' : '集計', onClick: goBack } : undefined}
       actions={
         <>
         <button
@@ -148,6 +165,32 @@ export function TransactionsTab() {
             {nFilters > 0 && <span className="ml-0.5 rounded-full bg-surface px-1.5 text-xs text-accent">{nFilters}</span>}
           </button>
         </div>
+        {hasChips && (
+          <ul className="-mx-4 mt-1 flex overflow-x-auto px-3 [scrollbar-width:none]" aria-label="絞り込みの条件">
+            {chips.map((c) => (
+              <li key={c.key} className="shrink-0">
+                <button
+                  type="button"
+                  onClick={() => setFilter(c.clear)}
+                  className="flex h-11 items-center px-1"
+                  aria-label={`条件「${c.label}」を外す`}
+                >
+                  <span className="flex h-8 items-center gap-1 rounded-full bg-accent-soft pr-2 pl-3 text-sm font-medium text-accent">
+                    <span className="max-w-[12rem] truncate">{c.label}</span>
+                    <CloseIcon className="size-3.5" />
+                  </span>
+                </button>
+              </li>
+            ))}
+            {chips.length >= 2 && (
+              <li className="shrink-0">
+                <button type="button" onClick={() => setFilter(CLEAR_CONDITIONS)} className="flex h-11 items-center px-2 text-sm text-muted underline">
+                  すべて解除
+                </button>
+              </li>
+            )}
+          </ul>
+        )}
         {filter.pinned && (
           <div className="mt-2 flex items-center gap-2 rounded-xl bg-accent-soft pl-3 text-sm">
             <span className="min-w-0 flex-1 truncate font-medium">{filter.pinned.label} の明細</span>
