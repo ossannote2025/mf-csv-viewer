@@ -3,7 +3,7 @@ import { RANGE_PRESETS } from '../../lib/series';
 import { formatYen } from '../../lib/format';
 import { useAppStore } from '../../store/useAppStore';
 import { useElementWidth } from '../../hooks/useElementWidth';
-import { axisMonth, MUTED } from './chartTheme';
+import { MUTED } from './chartTheme';
 
 /**
  * この月数までは横スクロールにせず枠の幅に収め、すべての月にラベルを出す（0.16.1。issue #75）。
@@ -14,7 +14,7 @@ export const FIT_MONTHS = 12;
 
 /**
  * 月の軸ラベル（収める表示用）：1行目に月の数字、2行目に年（1月と最初の月）。
- * 幅 375px で 12か月だと1か月あたり約20px しかなく、「12月」では隣とくっつくため数字だけにする。
+ * 幅 375px で 12か月だと1か月あたり約20px（5年・全期間は18px）しかなく、「12月」では隣とくっつくため数字だけにする。
  * 最初の月が12月なら、すぐ隣の1月と年が重なるので最初の月には年を付けない（期間は下のカードに出る）
  */
 export function MonthTick({ x = 0, y = 0, index = 0, payload }: { x?: number; y?: number; index?: number; payload?: { value: string } }) {
@@ -34,12 +34,11 @@ export function MonthTick({ x = 0, y = 0, index = 0, payload }: { x?: number; y?
   );
 }
 
-/** 推移のグラフの X 軸（月）の設定。月数が少なければ全部の月、多ければ間引く */
-export function monthAxisProps(count: number) {
-  return count <= FIT_MONTHS
-    ? { interval: 0 as const, tick: <MonthTick />, height: 32 }
-    : { tickFormatter: axisMonth, tick: { fontSize: 11, fill: MUTED }, interval: 'preserveStartEnd' as const, minTickGap: 8 };
-}
+/**
+ * 推移のグラフの X 軸（月）の設定。期間（12か月・2年・5年・全期間）によらず同じ形で、全部の月にラベルを出す
+ * （0.16.1。期間ごとにラベルの形や間引き方が変わると不自然に見えるため）
+ */
+export const MONTH_AXIS = { interval: 0 as const, tick: <MonthTick />, height: 32 };
 
 /** 期間の選択（12か月・2年・5年・全期間） */
 export function RangeChips() {

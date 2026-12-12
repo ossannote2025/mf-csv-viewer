@@ -9,7 +9,7 @@ import { categoryMonthMatrix, change, monthlySeries, ymRange } from '../../lib/s
 import { categoryColor, rankIndex, shadeColor } from '../../lib/categoryColors';
 import { useAppStore } from '../../store/useAppStore';
 import { axisYen, EXPENSE, GRID, MUTED } from './chartTheme';
-import { ChartTooltip, RangeChips, ScrollableChart, monthAxisProps } from './common';
+import { ChartTooltip, RangeChips, ScrollableChart, MONTH_AXIS } from './common';
 import { useRangeMonths } from '../../hooks/useRangeMonths';
 
 /** カテゴリ別の月次推移（グラフ＋表）、前月比・前年同月比 */
@@ -103,11 +103,11 @@ export function CategoryView() {
       </div>
 
       <Card title={`${label}の推移`}>
-        <ScrollableChart count={chartData.length} minPerMonth={chartData.length > 24 ? 14 : 22} height={200}>
+        <ScrollableChart count={chartData.length} minPerMonth={chartData.length > 24 ? 18 : 22} height={200}>
           {(width) => (
             <BarChart width={width} height={200} data={chartData} margin={{ top: 8, right: 0, bottom: 0, left: 8 }}>
               <CartesianGrid vertical={false} stroke={GRID} />
-              <XAxis dataKey="ym" tickLine={false} axisLine={{ stroke: GRID }} {...monthAxisProps(chartData.length)} />
+              <XAxis dataKey="ym" tickLine={false} axisLine={{ stroke: GRID }} {...MONTH_AXIS} />
               <YAxis orientation="right" tickFormatter={axisYen} tick={{ fontSize: 11, fill: MUTED }} tickLine={false} axisLine={false} width={56} />
               <Tooltip
                 cursor={{ fill: 'var(--color-hover)' }}
