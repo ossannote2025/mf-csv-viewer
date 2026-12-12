@@ -213,7 +213,7 @@ function WithdrawalCard({ g, ym, onExclude, onDismiss }: { g: WithdrawalGroup; y
             <li key={t.id} className={`flex items-center justify-between gap-2 py-2 ${ym && t.ym === ym ? 'font-bold' : ''}`}>
               <span className="tabular">{formatDateFull(t.date)}</span>
               <span className="flex items-center gap-2">
-                {amountMatched && <span className="rounded bg-badge px-1.5 text-[11px] font-normal text-badge-ink">利用額と一致</span>}
+                {amountMatched && <span className="rounded bg-badge px-1.5 text-xs font-normal text-badge-ink">利用額と一致</span>}
                 <Amount value={t.amount} />
               </span>
             </li>
@@ -240,7 +240,7 @@ function DuplicateCard({ p, onExclude, onDismiss }: { p: DuplicatePair; onExclud
             <div className="flex items-start justify-between gap-2">
               <div className="min-w-0">
                 <p className="flex items-center gap-2">
-                  {tag && <span className="shrink-0 rounded bg-badge px-1.5 text-[11px] text-badge-ink">{tag}</span>}
+                  {tag && <span className="shrink-0 rounded bg-badge px-1.5 text-xs text-badge-ink">{tag}</span>}
                   <span className="tabular text-muted">{formatDateFull(t.date)}</span>
                 </p>
                 <p className="mt-0.5 font-medium break-all">{t.content || '（内容なし）'}</p>

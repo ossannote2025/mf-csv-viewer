@@ -186,7 +186,7 @@ function RuleSection() {
             >
               <p className={`truncate font-medium ${r.enabled ? '' : 'text-muted'}`}>
                 {r.name}
-                {r.builtin && <span className="ml-2 rounded bg-bg px-1.5 text-[11px] text-muted">組み込み</span>}
+                {r.builtin && <span className="ml-2 rounded bg-bg px-1.5 text-xs text-muted">組み込み</span>}
               </p>
               {!r.builtin && <p className="truncate text-xs text-muted">{describeConditions(r.cond)}</p>}
               <p className="text-xs text-muted">

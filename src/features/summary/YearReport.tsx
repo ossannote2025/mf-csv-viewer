@@ -182,7 +182,7 @@ export function YearReport() {
                       <span className="truncate text-sm font-medium">{c.name}</span>
                       <span className="tabular shrink-0 text-sm">{formatYen(c.amount)}</span>
                     </span>
-                    <span className="mt-0.5 flex justify-between text-[11px] text-muted">
+                    <span className="mt-0.5 flex justify-between text-xs text-muted">
                       <span>{cur.expense > 0 ? `${Math.round((c.amount / cur.expense) * 1000) / 10}%` : ''}・月平均 {formatYen((c.amount - (nowCats.get(c.name) ?? 0)) / (avg.months || 1))}</span>
                       {hasPrev && (
                         <span>

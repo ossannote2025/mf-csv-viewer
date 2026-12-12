@@ -163,12 +163,12 @@ function MonthlyReport() {
           <tbody className="divide-y divide-line">
             {compareRows.map((r) => (
               <tr key={r.key}>
-                <th className="py-2 text-left font-normal">{r.label}</th>
+                <th className="py-2 text-left font-normal whitespace-nowrap">{r.label}</th>
                 <td className="py-2 text-right text-xs">
-                  <ChangeText c={change(sum[r.key], prev?.sum[r.key])} kind={r.key} />
+                  <ChangeText c={change(sum[r.key], prev?.sum[r.key])} kind={r.key} stacked />
                 </td>
                 <td className="py-2 text-right text-xs">
-                  <ChangeText c={change(sum[r.key], lastYear?.sum[r.key])} kind={r.key} />
+                  <ChangeText c={change(sum[r.key], lastYear?.sum[r.key])} kind={r.key} stacked />
                 </td>
               </tr>
             ))}
