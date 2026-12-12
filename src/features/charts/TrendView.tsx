@@ -6,8 +6,8 @@ import { formatYm, formatYmShort } from '../../lib/date';
 import { formatYen } from '../../lib/format';
 import { monthlyAverage, monthlySeries } from '../../lib/series';
 import { useAppStore } from '../../store/useAppStore';
-import { axisMonth, axisYen, EXPENSE, GRID, INCOME, INK, MUTED, SPECIAL } from './chartTheme';
-import { ChartTooltip, Legend, RangeChips, ScrollableChart } from './common';
+import { axisYen, EXPENSE, GRID, INCOME, INK, MUTED, SPECIAL } from './chartTheme';
+import { ChartTooltip, Legend, RangeChips, ScrollableChart, MONTH_AXIS } from './common';
 import { useRangeMonths } from '../../hooks/useRangeMonths';
 import { useActiveSpecial } from '../../hooks/useActiveSpecial';
 import { specialByMonth } from '../../lib/special';
@@ -52,7 +52,7 @@ export function TrendView() {
           {(width) => (
             <ComposedChart width={width} height={240} data={data} margin={{ top: 8, right: 0, bottom: 0, left: 8 }} barGap={2} barCategoryGap="20%">
               <CartesianGrid vertical={false} stroke={GRID} />
-              <XAxis dataKey="ym" tickFormatter={axisMonth} tick={{ fontSize: 11, fill: MUTED }} tickLine={false} axisLine={{ stroke: GRID }} interval="preserveStartEnd" minTickGap={8} />
+              <XAxis dataKey="ym" tickLine={false} axisLine={{ stroke: GRID }} {...MONTH_AXIS} />
               <YAxis orientation="right" tickFormatter={axisYen} tick={{ fontSize: 11, fill: MUTED }} tickLine={false} axisLine={false} width={56} />
               <ReferenceLine y={0} stroke={MUTED} />
               <Tooltip
