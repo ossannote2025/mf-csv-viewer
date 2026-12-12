@@ -62,6 +62,13 @@ button {
   font-size: max(16px, 1em);
 }
 
+/* 検索欄はアプリの×（44pxのタップ領域）だけを出す。PCのChromeなどが自動で出す×は隠す（#77） */
+input[type='search']::-webkit-search-cancel-button,
+input[type='search']::-webkit-search-decoration {
+  -webkit-appearance: none;
+  appearance: none;
+}
+
 .tabular {
   font-variant-numeric: tabular-nums;
 }
