@@ -11,7 +11,7 @@ import { useAppStore } from '../../store/useAppStore';
 import { ImportPanel } from './ImportPanel';
 import { Sheet } from '../../components/Sheet';
 import { SamplePanel } from '../onboarding/SamplePanel';
-import { countSample } from '../../lib/sample';
+import { countSample, hasOwnTransactions } from '../../lib/sample';
 import { RuleEditor } from './RuleEditor';
 import { LicenseSheet } from './LicenseSheet';
 import { describeConditions, draftRule } from '../../lib/ruleText';
@@ -219,7 +219,9 @@ function BackupSection() {
   const [pending, setPending] = useState<File | null>(null);
   const [mode, setMode] = useState<'replace' | 'merge'>('replace');
   const [message, setMessage] = useState<{ ok: boolean; text: string } | null>(null);
-  const stale = backupIsStale(meta.lastBackupAt, hasData);
+  // サンプルの明細だけなら、バックアップをすすめない（#76）
+  const hasOwnData = useAppStore((s) => hasOwnTransactions(s.transactions));
+  const stale = backupIsStale(meta.lastBackupAt, hasOwnData);
 
   const doExport = async () => {
     setMessage(null);

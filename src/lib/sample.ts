@@ -23,6 +23,11 @@ export function countSample(transactions: readonly Pick<Transaction, 'id'>[]): n
   return n;
 }
 
+/** サンプル以外（自分で取り込んだ）の明細があるか。バックアップの印はこれで決める（サンプルだけなら促さない。#76） */
+export function hasOwnTransactions(transactions: readonly Pick<Transaction, 'id'>[]): boolean {
+  return transactions.some((t) => !isSampleId(t.id));
+}
+
 /** サンプルのファイルの URL（GitHub Pages の /mf-csv-viewer/ の下でも同じように使える） */
 export function sampleUrl(name: string, base: string): string {
   return `${base.endsWith('/') ? base : `${base}/`}sample/${name}`;
