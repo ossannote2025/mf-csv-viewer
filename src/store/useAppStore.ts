@@ -386,12 +386,14 @@ export const useAppStore = create<AppState>((set, get) => ({
   deleteAll: async () => {
     await repo.deleteAllData();
     const data = await repo.loadAll();
-    set({ meta: {}, imports: [], recurringChoices: [], ...withSpecial([]), specialSettings: DEFAULT_SPECIAL_SETTINGS, filter: EMPTY_FILTER, returnTo: null, summaryYm: undefined, doubleCountSheet: null, missingReview: null, reportYm: null, ...withExclusions([], data.rules, []) });
+    set({ tab: 'transactions', meta: {}, imports: [], recurringChoices: [], ...withSpecial([]), specialSettings: DEFAULT_SPECIAL_SETTINGS, filter: EMPTY_FILTER, returnTo: null, summaryYm: undefined, doubleCountSheet: null, missingReview: null, reportYm: null, ...withExclusions([], data.rules, []) });
   },
 
   deleteSample: async () => {
     await repo.deleteSampleData();
     set((s) => ({
+      // 明細がなくなると最初の画面に戻るので、次に取り込んだら明細タブから始める（#73）
+      tab: s.transactions.some((t) => !isSampleId(t.id)) ? s.tab : 'transactions',
       imports: s.imports.filter((r) => !isSampleImport(r)),
       ...withSpecial(s.specialFlags.filter((f) => !isSampleId(f.id))),
       // サンプルの月・明細を指したままにならないように、表示の状態を戻す

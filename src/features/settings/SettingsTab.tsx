@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { ConfirmDialog } from '../../components/ConfirmDialog';
 import { ChevronRight, LockIcon, TrashIcon } from '../../components/Icons';
 import { Card, Page } from '../../components/Page';
@@ -11,12 +11,13 @@ import { useAppStore } from '../../store/useAppStore';
 import { ImportPanel } from './ImportPanel';
 import { Sheet } from '../../components/Sheet';
 import { SamplePanel } from '../onboarding/SamplePanel';
-import { countSample } from '../../lib/sample';
+import { countSample, hasOwnTransactions } from '../../lib/sample';
+import { RestoreButton } from './RestoreButton';
 import { RuleEditor } from './RuleEditor';
 import { LicenseSheet } from './LicenseSheet';
 import { describeConditions, draftRule } from '../../lib/ruleText';
 import { previewRule } from '../../lib/rules';
-import { backupIsStale, BackupError } from '../../lib/backup';
+import { backupIsStale } from '../../lib/backup';
 import type { ExclusionRule } from '../../lib/types';
 
 export function SettingsTab() {
@@ -212,14 +213,12 @@ function RuleSection() {
 
 function BackupSection() {
   const exportBackup = useAppStore((s) => s.exportBackup);
-  const restoreBackup = useAppStore((s) => s.restoreBackup);
   const meta = useAppStore((s) => s.meta);
   const hasData = useAppStore((s) => s.transactions.length > 0);
-  const inputRef = useRef<HTMLInputElement>(null);
-  const [pending, setPending] = useState<File | null>(null);
-  const [mode, setMode] = useState<'replace' | 'merge'>('replace');
   const [message, setMessage] = useState<{ ok: boolean; text: string } | null>(null);
-  const stale = backupIsStale(meta.lastBackupAt, hasData);
+  // サンプルの明細だけなら、バックアップをすすめない（#76）
+  const hasOwnData = useAppStore((s) => hasOwnTransactions(s.transactions));
+  const stale = backupIsStale(meta.lastBackupAt, hasOwnData);
 
   const doExport = async () => {
     setMessage(null);
@@ -253,64 +252,8 @@ function BackupSection() {
         バックアップファイルには家計データが含まれるので、人に送ったり公開しないでください。
       </p>
 
-      <input
-        ref={inputRef}
-        type="file"
-        accept=".json,application/json"
-        className="hidden"
-        onChange={(e) => {
-          const f = e.target.files?.[0];
-          e.target.value = '';
-          if (f) {
-            setMessage(null);
-            setMode('replace');
-            setPending(f);
-          }
-        }}
-      />
-      <button type="button" onClick={() => inputRef.current?.click()} className="mt-4 h-12 w-full rounded-xl border border-line font-medium">
-        バックアップから復元
-      </button>
+      <RestoreButton className="mt-4" />
       {message && <p className={`mt-3 text-sm ${message.ok ? 'text-income' : 'text-danger'}`}>{message.text}</p>}
-
-      <ConfirmDialog
-        open={!!pending}
-        title="バックアップから復元"
-        message={
-          <div>
-            <p className="break-all">{pending?.name}</p>
-            <div className="mt-3 space-y-2 text-ink">
-              <label className="flex min-h-11 items-start gap-2">
-                <input type="radio" name="restore-mode" checked={mode === 'replace'} onChange={() => setMode('replace')} className="mt-1 size-5" />
-                <span>
-                  <b>置き換え</b>（おすすめ）
-                  <span className="block text-xs text-muted">今のデータをすべて消して、バックアップの内容にします。</span>
-                </span>
-              </label>
-              <label className="flex min-h-11 items-start gap-2">
-                <input type="radio" name="restore-mode" checked={mode === 'merge'} onChange={() => setMode('merge')} className="mt-1 size-5" />
-                <span>
-                  <b>今のデータに追加</b>
-                  <span className="block text-xs text-muted">今のデータを残したまま追加します。同じ明細・ルールは、バックアップの内容にします。</span>
-                </span>
-              </label>
-            </div>
-          </div>
-        }
-        confirmLabel="復元する"
-        danger={mode === 'replace'}
-        onCancel={() => setPending(null)}
-        onConfirm={async () => {
-          if (!pending) return;
-          try {
-            const r = await restoreBackup(pending, mode);
-            setMessage({ ok: true, text: `${formatCount(r.count)}の明細を復元しました。` });
-          } catch (e) {
-            setMessage({ ok: false, text: e instanceof BackupError ? e.message : `復元に失敗しました（${e instanceof Error ? e.message : String(e)}）。` });
-          }
-          setPending(null);
-        }}
-      />
     </Card>
   );
 }

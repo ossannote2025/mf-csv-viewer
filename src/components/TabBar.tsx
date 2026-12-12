@@ -1,6 +1,7 @@
 import type { ComponentType } from 'react';
 import { backupIsStale } from '../lib/backup';
 import { countCandidates } from '../lib/doubleCount';
+import { hasOwnTransactions } from '../lib/sample';
 import { useAppStore, type Tab } from '../store/useAppStore';
 import { GearIcon, ListIcon, ReviewIcon, SumIcon } from './Icons';
 
@@ -14,8 +15,8 @@ const TABS: { id: Tab; label: string; Icon: ComponentType<{ className?: string }
 export function TabBar() {
   const tab = useAppStore((s) => s.tab);
   const setTab = useAppStore((s) => s.setTab);
-  // バックアップが30日以上前（または未実施）なら設定タブに印を付ける
-  const needBackup = useAppStore((s) => backupIsStale(s.meta.lastBackupAt, s.transactions.length > 0));
+  // バックアップが30日以上前（または未実施）なら設定タブに印を付ける。サンプルの明細だけなら付けない（#76）
+  const needBackup = useAppStore((s) => backupIsStale(s.meta.lastBackupAt, hasOwnTransactions(s.transactions)));
   // 二重計上の候補があるときは見直しタブに印を付ける
   const hasDoubleCount = useAppStore((s) => countCandidates(s.doubleCount).total > 0);
   const notices: Partial<Record<Tab, string>> = {

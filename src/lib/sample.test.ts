@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { countSample, fetchSampleFiles, isSampleId, isSampleImport, SAMPLE_FILES, SAMPLE_PERIOD, sampleUrl } from './sample';
+import { countSample, fetchSampleFiles, hasOwnTransactions, isSampleId, isSampleImport, SAMPLE_FILES, SAMPLE_PERIOD, sampleUrl } from './sample';
 import { importCsvBytes } from './importer';
 import { computeExclusions, BUILTIN_RULES } from './rules';
 import { findRecurring } from './recurring';
@@ -14,6 +14,13 @@ describe('サンプルの判定', () => {
     expect(isSampleId('aBcSAMPLE1')).toBe(false);
     expect(isSampleId('sample2026')).toBe(false);
     expect(countSample([{ id: 'SAMPLE1' }, { id: 'xyz' }, { id: 'SAMPLE2' }])).toBe(2);
+  });
+
+  it('サンプル以外の明細があるかを判定する（バックアップの印に使う。#76）', () => {
+    expect(hasOwnTransactions([])).toBe(false);
+    expect(hasOwnTransactions([{ id: 'SAMPLE1' }, { id: 'SAMPLE2' }])).toBe(false);
+    expect(hasOwnTransactions([{ id: 'SAMPLE1' }, { id: 'xyz' }])).toBe(true);
+    expect(hasOwnTransactions([{ id: 'xyz' }])).toBe(true);
   });
 
   it('取り込み履歴はファイル名で判定する', () => {

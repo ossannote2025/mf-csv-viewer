@@ -2,11 +2,13 @@ import { useState, type ReactNode } from 'react';
 import { shouldShowInstallHint } from '../../lib/platform';
 import { ChevronDown, LockIcon } from '../../components/Icons';
 import { ImportPanel } from '../settings/ImportPanel';
+import { RestoreButton } from '../settings/RestoreButton';
 import { SamplePanel } from './SamplePanel';
 
 /**
  * データ未取り込み時の案内（0.11.2 で並べ替え）
- * ホーム画面に追加の案内 → CSVの入手方法 → CSVファイルを選ぶ → サンプルで試す → プライバシー
+ * ホーム画面に追加の案内 → CSVの入手方法 → CSVファイルを選ぶ → サンプルで試す → バックアップから復元（#73）→ プライバシー
+ * データがないあいだは下のタブを出さないので、復元の入口もここに置く
  */
 export function Onboarding() {
   const [showInstallHint] = useState(() => shouldShowInstallHint());
@@ -46,6 +48,14 @@ export function Onboarding() {
         <p className="mt-1 text-sm text-muted">自分のデータを入れる前に、架空のデータでどんなことができるかを確かめられます。</p>
         <div className="mt-3">
           <SamplePanel />
+        </div>
+      </section>
+
+      <section className="mt-5 rounded-xl border border-line bg-surface p-4">
+        <h3 className="font-bold">バックアップから戻す</h3>
+        <p className="mt-1 text-sm text-muted">以前に書き出したバックアップ（JSONファイル）があれば、そこから元に戻せます。</p>
+        <div className="mt-3">
+          <RestoreButton askMode={false} />
         </div>
       </section>
 
