@@ -3,6 +3,43 @@ import { RANGE_PRESETS } from '../../lib/series';
 import { formatYen } from '../../lib/format';
 import { useAppStore } from '../../store/useAppStore';
 import { useElementWidth } from '../../hooks/useElementWidth';
+import { axisMonth, MUTED } from './chartTheme';
+
+/**
+ * この月数までは横スクロールにせず枠の幅に収め、すべての月にラベルを出す（0.16.1。issue #75）。
+ * 以前は 12か月でも枠より少し広くなって横スクロールになり、最初の月が左に隠れ、
+ * ラベルの間引き（preserveStartEnd）で「2月」なども消えていた
+ */
+export const FIT_MONTHS = 12;
+
+/**
+ * 月の軸ラベル（収める表示用）：1行目に月の数字、2行目に年（1月と最初の月）。
+ * 幅 375px で 12か月だと1か月あたり約20px しかなく、「12月」では隣とくっつくため数字だけにする。
+ * 最初の月が12月なら、すぐ隣の1月と年が重なるので最初の月には年を付けない（期間は下のカードに出る）
+ */
+export function MonthTick({ x = 0, y = 0, index = 0, payload }: { x?: number; y?: number; index?: number; payload?: { value: string } }) {
+  const [yy, mm] = (payload?.value ?? '').split('-');
+  const showYear = mm === '01' || (index === 0 && mm !== '12');
+  return (
+    <text x={x} y={y} textAnchor="middle" fill={MUTED}>
+      <tspan x={x} dy="0.9em" fontSize={11}>
+        {Number(mm)}
+      </tspan>
+      {showYear && (
+        <tspan x={x} dy="1.3em" fontSize={10}>
+          {yy}
+        </tspan>
+      )}
+    </text>
+  );
+}
+
+/** 推移のグラフの X 軸（月）の設定。月数が少なければ全部の月、多ければ間引く */
+export function monthAxisProps(count: number) {
+  return count <= FIT_MONTHS
+    ? { interval: 0 as const, tick: <MonthTick />, height: 32 }
+    : { tickFormatter: axisMonth, tick: { fontSize: 11, fill: MUTED }, interval: 'preserveStartEnd' as const, minTickGap: 8 };
+}
 
 /** 期間の選択（12か月・2年・5年・全期間） */
 export function RangeChips() {
@@ -27,12 +64,12 @@ export function RangeChips() {
 
 /**
  * 月数が多いときは横スクロールにするグラフの枠。
- * 1か月あたり minPerMonth px を確保し、初期表示は最新月（右端）。
+ * 1か月あたり minPerMonth px を確保し、初期表示は最新月（右端）。FIT_MONTHS か月以下は枠に収める。
  */
 export function ScrollableChart({ count, minPerMonth = 22, height = 240, children }: { count: number; minPerMonth?: number; height?: number; children: (width: number) => ReactNode }) {
   const [ref, width] = useElementWidth<HTMLDivElement>();
   const scrollRef = useRef<HTMLDivElement>(null);
-  const chartWidth = Math.max(width, count * minPerMonth + 64);
+  const chartWidth = count <= FIT_MONTHS ? width : Math.max(width, count * minPerMonth + 64);
   // 枠の幅（width）も見る：表示直後は width=0 でグラフが未描画のため、
   // 幅が決まってグラフを描いたあとに改めて右端（最新月）へ移動する
   useLayoutEffect(() => {

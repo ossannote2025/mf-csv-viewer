@@ -8,8 +8,8 @@ import { formatYen } from '../../lib/format';
 import { categoryMonthMatrix, change, monthlySeries, ymRange } from '../../lib/series';
 import { categoryColor, rankIndex, shadeColor } from '../../lib/categoryColors';
 import { useAppStore } from '../../store/useAppStore';
-import { axisMonth, axisYen, EXPENSE, GRID, MUTED } from './chartTheme';
-import { ChartTooltip, RangeChips, ScrollableChart } from './common';
+import { axisYen, EXPENSE, GRID, MUTED } from './chartTheme';
+import { ChartTooltip, RangeChips, ScrollableChart, monthAxisProps } from './common';
 import { useRangeMonths } from '../../hooks/useRangeMonths';
 
 /** カテゴリ別の月次推移（グラフ＋表）、前月比・前年同月比 */
@@ -107,7 +107,7 @@ export function CategoryView() {
           {(width) => (
             <BarChart width={width} height={200} data={chartData} margin={{ top: 8, right: 0, bottom: 0, left: 8 }}>
               <CartesianGrid vertical={false} stroke={GRID} />
-              <XAxis dataKey="ym" tickFormatter={axisMonth} tick={{ fontSize: 11, fill: MUTED }} tickLine={false} axisLine={{ stroke: GRID }} interval="preserveStartEnd" minTickGap={8} />
+              <XAxis dataKey="ym" tickLine={false} axisLine={{ stroke: GRID }} {...monthAxisProps(chartData.length)} />
               <YAxis orientation="right" tickFormatter={axisYen} tick={{ fontSize: 11, fill: MUTED }} tickLine={false} axisLine={false} width={56} />
               <Tooltip
                 cursor={{ fill: 'var(--color-hover)' }}
