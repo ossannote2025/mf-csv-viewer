@@ -115,7 +115,7 @@ export function BreakdownCard({ ym, prevCats }: { ym: string; prevCats: Map<stri
                       <span className="block h-full rounded-full" style={{ width: `${(c.amount / maxAmount) * 100}%`, background: colorOf(c.name) }} />
                     </span>
                     {!large && (
-                      <span className="mt-1 block text-right text-[11px] text-muted">
+                      <span className="mt-1 block text-right text-xs text-muted">
                         前月比 <ChangeText c={change(c.amount, prevCats ? prevCats.get(c.name) ?? 0 : undefined)} kind="expense" showRatio={false} />
                       </span>
                     )}

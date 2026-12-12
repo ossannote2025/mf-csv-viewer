@@ -93,7 +93,7 @@ function InstallHint() {
 function HintStep({ n, children }: { n: number; children: ReactNode }) {
   return (
     <li className="flex gap-2">
-      <span className="mt-0.5 flex size-5 shrink-0 items-center justify-center rounded-full border border-accent bg-surface text-[11px] font-bold text-accent">{n}</span>
+      <span className="mt-0.5 flex size-5 shrink-0 items-center justify-center rounded-full border border-accent bg-surface text-xs font-bold text-accent">{n}</span>
       <span>{children}</span>
     </li>
   );

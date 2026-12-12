@@ -34,7 +34,7 @@ export function TabBar() {
                 type="button"
                 onClick={() => setTab(id)}
                 aria-current={active ? 'page' : undefined}
-                className={`flex h-14 w-full flex-col items-center justify-center gap-0.5 text-[11px] ${active ? 'font-bold text-accent' : 'text-muted'}`}
+                className={`flex h-14 w-full flex-col items-center justify-center gap-0.5 text-xs ${active ? 'font-bold text-accent' : 'text-muted'}`}
               >
                 <span className="relative">
                   <Icon className="size-6" />

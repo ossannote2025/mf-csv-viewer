@@ -314,13 +314,13 @@ function TransactionRow({
         )}
         {special && !hits && (
           <p className="mt-0.5">
-            <span className="rounded bg-accent-soft px-1.5 text-[11px] font-bold text-accent">特別費</span>
+            <span className="rounded bg-accent-soft px-1.5 text-xs font-bold text-accent">特別費</span>
           </p>
         )}
         {hits && (
           <p className="mt-0.5 flex flex-wrap gap-1">
             {hits.map((id) => (
-              <span key={id} className="rounded bg-badge px-1.5 text-[11px] text-badge-ink">
+              <span key={id} className="rounded bg-badge px-1.5 text-xs text-badge-ink">
                 除外: {ruleNames.get(id) ?? '不明なルール'}
               </span>
             ))}

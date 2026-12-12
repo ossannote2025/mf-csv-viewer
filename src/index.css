@@ -6,8 +6,8 @@
   --color-surface: #ffffff;
   --color-line: #e4e4e7;
   --color-ink: #18181b;
-  /* 灰色の背景（bg）や薄い色の背景（accent-soft）の上でも 4.5:1 以上になる濃さ */
-  --color-muted: #69696f;
+  /* 灰色の文字。白で 6.6:1、灰色の背景（bg）・薄い色の背景（accent-soft）でも 5.4:1 以上（#71 で少し濃くした） */
+  --color-muted: #5c5c62;
   /* アクセントは濃紺 */
   --color-accent: #1f3a5f;
   --color-accent-soft: #e3eaf3;
@@ -29,6 +29,9 @@
   --color-toggle-off: #d4d4d8;
   --color-hover: rgb(0 0 0 / 0.05);
   --color-raised: #ffffff;
+  /* 補足の小さい文字（前月比・件数など）。Tailwind の初期値 12px では iPhone で読みにくいため 13px に（#71） */
+  --text-xs: 0.8125rem;
+  --text-xs--line-height: 1.25rem;
   --font-sans: -apple-system, BlinkMacSystemFont, 'Hiragino Sans', 'Hiragino Kaku Gothic ProN', 'Noto Sans JP', 'Yu Gothic UI', 'Meiryo', sans-serif;
 }
 

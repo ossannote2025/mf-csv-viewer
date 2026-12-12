@@ -32,7 +32,7 @@ export function SpecialCandidatesSheet({ candidates, onClose }: { candidates: Sp
                 <p className="line-clamp-2 break-all">{t.content || '（内容なし）'}</p>
                 <p className="mt-0.5 flex flex-wrap gap-1">
                   {reasons.map((r) => (
-                    <span key={r} className="rounded bg-badge px-1.5 text-[11px] text-badge-ink">
+                    <span key={r} className="rounded bg-badge px-1.5 text-xs text-badge-ink">
                       {reasonLabel(r, t)}
                     </span>
                   ))}
