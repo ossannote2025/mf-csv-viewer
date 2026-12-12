@@ -50,7 +50,8 @@ export default function App() {
     content = <p className="py-24 text-center text-muted">読み込み中…</p>;
   } else if (status === 'error') {
     content = <RescueScreen message={loadError ?? ''} />;
-  } else if (!hasData && tab !== 'settings') {
+  } else if (!hasData) {
+    // データがないあいだは最初の画面だけ（下のタブも出さない。復元は最初の画面から。#73）
     content = (
       <Page title="CSV取り込み">
         <Onboarding />
@@ -64,12 +65,12 @@ export default function App() {
   return (
     <>
       {content}
-      {status === 'ready' && <TabBar />}
+      {status === 'ready' && hasData && <TabBar />}
       {status === 'ready' && <DoubleCountSheet />}
       {status === 'ready' && <MissingSheet />}
       {status === 'ready' && hasData && reportYm && <MonthlyPrintReport ym={reportYm} />}
       <ImportDialogs />
-      <UpdateBanner />
+      <UpdateBanner aboveTabBar={status === 'ready' && hasData} />
     </>
   );
 }
