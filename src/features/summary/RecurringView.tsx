@@ -3,7 +3,7 @@ import { ChevronRight } from '../../components/Icons';
 import { Card } from '../../components/Page';
 import { Sheet } from '../../components/Sheet';
 import { Toggle } from '../../components/Toggle';
-import { formatYm } from '../../lib/date';
+import { formatYm, formatYmShort } from '../../lib/date';
 import { formatYen } from '../../lib/format';
 import { everyMonthCandidates, findRecurring, groupByChoice, MIN_MONTHS, STOPPED_AFTER_MONTHS, type RecurringItem } from '../../lib/recurring';
 import { useAppStore } from '../../store/useAppStore';
@@ -26,8 +26,13 @@ export function RecurringView() {
   // まとめて入れた直後だけ「元に戻す」を出す（#70）
   const [lastBulk, setLastBulk] = useState<{ key: string; label: string }[] | null>(null);
   const everyMonth = everyMonthCandidates(g.undecided);
+  // 止まったもののうち、まだ選んでいないものは候補のシートの最後に出し、画面には固定費に入れたものだけを出す（0.17.1。#74。ユーザーが選択）
+  const stoppedUndecided = g.stopped.filter((i) => !fixedKeys.has(i.key));
+  const stoppedFixed = g.stopped.filter((i) => fixedKeys.has(i.key));
+  const candidateCount = g.undecided.length + stoppedUndecided.length;
   // 1件も「入れる」にしていないうちは ¥0 を出さない（0.13.0。何かおかしいように見えるため）
-  const noneChosen = !items.some((i) => fixedKeys.has(i.key));
+  // 止まったものだけを入れたときも、合計は ¥0 なので同じ扱いにする（0.17.1。#74）
+  const noneChosen = g.fixed.length === 0;
 
   if (items.length === 0) {
     return (
@@ -43,7 +48,10 @@ export function RecurringView() {
       <Card>
         <p className="text-sm text-muted">毎月の固定費（月あたり）</p>
         {noneChosen ? (
-          <p className="mt-1 text-sm">まだ固定費を選んでいません。下の「固定費の候補」から選ぶと、月あたりの合計が出ます。</p>
+          <p className="mt-1 text-sm">
+            {g.stopped.some((i) => fixedKeys.has(i.key)) ? '続いている固定費はまだ選んでいません。' : 'まだ固定費を選んでいません。'}
+            下の「固定費の候補」から選ぶと、月あたりの合計が出ます。
+          </p>
         ) : (
           <>
             <p className="mt-1 flex items-baseline gap-1">
@@ -59,7 +67,7 @@ export function RecurringView() {
         )}
       </Card>
 
-      {g.undecided.length > 0 && (
+      {candidateCount > 0 && (
         <button
           type="button"
           onClick={() => {
@@ -69,27 +77,44 @@ export function RecurringView() {
           className="mx-4 mt-3 flex min-h-12 w-[calc(100%-2rem)] items-center justify-between gap-2 rounded-xl bg-warn-soft px-3 text-left text-sm font-bold text-warn-ink"
         >
           <span>
-            <span aria-hidden="true">☆ </span>固定費の候補 <span className="tabular">{g.undecided.length}</span>件
+            <span aria-hidden="true">☆ </span>固定費の候補 <span className="tabular">{candidateCount}</span>件
           </span>
           <ChevronRight className="size-5 shrink-0" />
         </button>
       )}
       {candidatesOpen && (
-        <Sheet open title={`固定費の候補（${g.undecided.length}件）`} onClose={() => setCandidatesOpen(false)}>
+        <Sheet open title={`固定費の候補（${candidateCount}件）`} onClose={() => setCandidatesOpen(false)}>
           <p className="text-xs leading-relaxed text-muted">
             固定費に入れるかどうかを選んでください。あとから変えられます。{formatYm(latestYm)}までのデータから、{rulesText}
           </p>
           <BulkFixed items={everyMonth} lastBulk={lastBulk} onDone={setLastBulk} />
-          {g.undecided.length === 0 ? (
+          {candidateCount === 0 ? (
             <p className="mt-4 text-sm">すべての候補を選び終えました。</p>
           ) : (
-            <ul className="-mx-2 mt-2 divide-y divide-line">
-              {g.undecided.map((item) => (
-                <li key={item.key}>
-                  <Row item={item} control={<DecideButtons item={item} />} />
-                </li>
-              ))}
-            </ul>
+            g.undecided.length > 0 && (
+              <ul className="-mx-2 mt-2 divide-y divide-line">
+                {g.undecided.map((item) => (
+                  <li key={item.key}>
+                    <Row item={item} control={<DecideButtons item={item} />} />
+                  </li>
+                ))}
+              </ul>
+            )
+          )}
+          {stoppedUndecided.length > 0 && (
+            <section className="mt-5">
+              <h3 className="border-b border-line pb-1 text-sm font-bold">最近止まったもの（{stoppedUndecided.length}件）</h3>
+              <p className="mt-1 text-xs text-muted">
+                最後の支払いから{STOPPED_AFTER_MONTHS}か月以上たったものです。入れても合計には入りません（止まったものとして画面の下に出ます）。
+              </p>
+              <ul className="-mx-2 mt-1 divide-y divide-line">
+                {stoppedUndecided.map((item) => (
+                  <li key={item.key}>
+                    <Row item={item} control={<DecideButtons item={item} />} />
+                  </li>
+                ))}
+              </ul>
+            </section>
           )}
         </Sheet>
       )}
@@ -114,15 +139,15 @@ export function RecurringView() {
         </Card>
       )}
 
-      {g.stopped.length > 0 && (
-        <Card title={`最近止まったもの（${g.stopped.length}件）`}>
+      {stoppedFixed.length > 0 && (
+        <Card title={`最近止まったもの（${stoppedFixed.length}件）`}>
           <p className="-mt-1 mb-2 text-xs text-muted">
-            最後の支払いから{STOPPED_AFTER_MONTHS}か月以上たったものです。上の合計には入れていません。「入れない」にしたものは出しません。
+            固定費に入れたもののうち、最後の支払いから{STOPPED_AFTER_MONTHS}か月以上たったものです。上の合計には入れていません。
           </p>
           <ul className="-mx-2 divide-y divide-line">
-            {g.stopped.map((item) => (
+            {stoppedFixed.map((item) => (
               <li key={item.key}>
-                <Row item={item} control={fixedKeys.has(item.key) ? <ChoiceToggle item={item} checked /> : <DecideButtons item={item} />} />
+                <Row item={item} control={<ChoiceToggle item={item} checked />} />
               </li>
             ))}
           </ul>
@@ -270,18 +295,30 @@ function Row({ item, control }: { item: RecurringItem; control: React.ReactNode 
   );
 }
 
-/** 月ごとの金額の小さな棒グラフ（金額の文字は行にあるので、飾りとして読み上げない） */
+/**
+ * 月ごとの金額の小さな棒グラフ（金額の文字は行にあるので、飾りとして読み上げない）。
+ * 両端に年月を添える（0.17.1。#74。何の棒か分かるように。ユーザーが選択）。
+ * 棒1本は最大 16px（max-w-4）なので、枠を 12本＋すき間の幅（13.375rem）にして、年月を端の棒の下にそろえる
+ */
 function Spark({ points }: { points: { ym: string; amount: number }[] }) {
   const max = Math.max(...points.map((p) => p.amount), 1);
   return (
-    <span aria-hidden="true" className="mt-1.5 flex h-6 items-end gap-0.5">
-      {points.map((p) => (
-        <span
-          key={p.ym}
-          className={`max-w-4 flex-1 rounded-sm ${p.amount > 0 ? 'bg-accent' : 'bg-line'}`}
-          style={{ height: p.amount > 0 ? `${Math.max(12, (p.amount / max) * 100)}%` : '2px' }}
-        />
-      ))}
+    <span aria-hidden="true" className="mt-1.5 block max-w-[13.375rem]">
+      <span className="flex h-6 items-end gap-0.5">
+        {points.map((p) => (
+          <span
+            key={p.ym}
+            className={`flex-1 rounded-sm ${p.amount > 0 ? 'bg-accent' : 'bg-line'}`}
+            style={{ height: p.amount > 0 ? `${Math.max(12, (p.amount / max) * 100)}%` : '2px' }}
+          />
+        ))}
+      </span>
+      {points.length > 0 && (
+        <span className="tabular mt-0.5 flex justify-between text-xs text-muted">
+          <span>{formatYmShort(points[0].ym)}</span>
+          <span>{formatYmShort(points[points.length - 1].ym)}</span>
+        </span>
+      )}
     </span>
   );
 }
