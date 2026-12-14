@@ -128,6 +128,8 @@ interface AppState {
   undismissCandidates: (keys: string[]) => Promise<void>;
   /** 固定費の候補を固定費に入れる／入れない。choice が null なら未確認に戻す */
   setRecurringChoice: (key: string, label: string, choice: RecurringChoice['choice'] | null) => Promise<void>;
+  /** 複数の候補をまとめて選ぶ（null は未確認に戻す。#70） */
+  setRecurringChoices: (items: { key: string; label: string }[], choice: RecurringChoice['choice'] | null) => Promise<void>;
   deleteAll: () => Promise<void>;
   /** サンプルの明細と、サンプルの取り込み履歴だけを削除する */
   deleteSample: () => Promise<void>;
@@ -381,6 +383,16 @@ export const useAppStore = create<AppState>((set, get) => ({
       const rest = s.recurringChoices.filter((c) => c.key !== key);
       return { recurringChoices: choice === null ? rest : [...rest, { key, label, choice, decidedAt: Date.now() }] };
     });
+  },
+
+  setRecurringChoices: async (items, choice) => {
+    if (items.length === 0) return;
+    const keys = new Set(items.map((i) => i.key));
+    const decidedAt = Date.now();
+    const added = choice === null ? [] : items.map((i) => ({ key: i.key, label: i.label, choice, decidedAt }));
+    if (choice === null) await repo.removeRecurringChoices([...keys]);
+    else await repo.putRecurringChoices(added);
+    set((s) => ({ recurringChoices: [...s.recurringChoices.filter((c) => !keys.has(c.key)), ...added] }));
   },
 
   deleteAll: async () => {

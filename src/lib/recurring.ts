@@ -224,3 +224,12 @@ export function groupByChoice(items: RecurringItem[], choices: RecurringChoice[]
   g.monthlyTotal = Math.round(g.fixed.reduce((a, c) => a + c.monthlyTotal, 0));
   return g;
 }
+
+/**
+ * まとめて固定費に入れる候補（0.17.0。#70。ユーザーが選択）：まだ選んでいない候補のうち、
+ * 最後に出た月までの12か月すべてに出ている毎月の支払い（住宅ローン・電気・携帯・サブスクなど）。
+ * 最初に候補を1件ずつ選ぶ手間を減らすため。年1回・ときどきあるものは今までどおり1件ずつ選ぶ
+ */
+export function everyMonthCandidates(undecided: RecurringItem[]): RecurringItem[] {
+  return undecided.filter((i) => i.kind === 'regular' && !i.stopped && i.count >= 12);
+}

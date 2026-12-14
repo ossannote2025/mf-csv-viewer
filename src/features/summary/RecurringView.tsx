@@ -5,7 +5,7 @@ import { Sheet } from '../../components/Sheet';
 import { Toggle } from '../../components/Toggle';
 import { formatYm } from '../../lib/date';
 import { formatYen } from '../../lib/format';
-import { findRecurring, groupByChoice, MIN_MONTHS, STOPPED_AFTER_MONTHS, type RecurringItem } from '../../lib/recurring';
+import { everyMonthCandidates, findRecurring, groupByChoice, MIN_MONTHS, STOPPED_AFTER_MONTHS, type RecurringItem } from '../../lib/recurring';
 import { useAppStore } from '../../store/useAppStore';
 
 /**
@@ -23,6 +23,9 @@ export function RecurringView() {
   const fixedCount = g.fixed.reduce((a, c) => a + c.items.length, 0);
   const fixedKeys = useMemo(() => new Set(choices.filter((c) => c.choice === 'fixed').map((c) => c.key)), [choices]);
   const [candidatesOpen, setCandidatesOpen] = useState(false);
+  // まとめて入れた直後だけ「元に戻す」を出す（#70）
+  const [lastBulk, setLastBulk] = useState<{ key: string; label: string }[] | null>(null);
+  const everyMonth = everyMonthCandidates(g.undecided);
   // 1件も「入れる」にしていないうちは ¥0 を出さない（0.13.0。何かおかしいように見えるため）
   const noneChosen = !items.some((i) => fixedKeys.has(i.key));
 
@@ -59,7 +62,10 @@ export function RecurringView() {
       {g.undecided.length > 0 && (
         <button
           type="button"
-          onClick={() => setCandidatesOpen(true)}
+          onClick={() => {
+            setLastBulk(null);
+            setCandidatesOpen(true);
+          }}
           className="mx-4 mt-3 flex min-h-12 w-[calc(100%-2rem)] items-center justify-between gap-2 rounded-xl bg-warn-soft px-3 text-left text-sm font-bold text-warn-ink"
         >
           <span>
@@ -73,6 +79,7 @@ export function RecurringView() {
           <p className="text-xs leading-relaxed text-muted">
             固定費に入れるかどうかを選んでください。あとから変えられます。{formatYm(latestYm)}までのデータから、{rulesText}
           </p>
+          <BulkFixed items={everyMonth} lastBulk={lastBulk} onDone={setLastBulk} />
           {g.undecided.length === 0 ? (
             <p className="mt-4 text-sm">すべての候補を選び終えました。</p>
           ) : (
@@ -147,6 +154,56 @@ function NotFixed({ items }: { items: RecurringItem[] }) {
         </ul>
       )}
     </Card>
+  );
+}
+
+/**
+ * 12か月すべてにある候補をまとめて固定費に入れる（0.17.0。#70。ユーザーが選択）。
+ * 入れた直後は「元に戻す」で未確認に戻せる（固定費の一覧のトグルで1件ずつ外すこともできる）
+ */
+function BulkFixed({
+  items,
+  lastBulk,
+  onDone,
+}: {
+  items: RecurringItem[];
+  lastBulk: { key: string; label: string }[] | null;
+  onDone: (v: { key: string; label: string }[] | null) => void;
+}) {
+  const setChoices = useAppStore((s) => s.setRecurringChoices);
+  if (lastBulk) {
+    return (
+      <div className="mt-3 flex items-center justify-between gap-2 rounded-xl bg-bg px-3 py-1.5" role="status">
+        <span className="text-sm">{lastBulk.length}件を固定費に入れました。</span>
+        <button
+          type="button"
+          onClick={() => {
+            void setChoices(lastBulk, null);
+            onDone(null);
+          }}
+          className="min-h-11 shrink-0 px-2 text-sm font-bold text-accent"
+        >
+          元に戻す
+        </button>
+      </div>
+    );
+  }
+  if (items.length === 0) return null;
+  return (
+    <div className="mt-3">
+      <button
+        type="button"
+        onClick={() => {
+          const list = items.map((i) => ({ key: i.key, label: i.label }));
+          void setChoices(list, 'fixed');
+          onDone(list);
+        }}
+        className="min-h-12 w-full rounded-xl bg-accent px-3 text-sm font-bold text-on-accent"
+      >
+        毎月あるもの <span className="tabular">{items.length}</span>件をまとめて入れる
+      </button>
+      <p className="mt-1 text-xs text-muted">直近12か月のすべてにある支払い（下の「12か月のうち12か月」）です。</p>
+    </div>
   );
 }
 

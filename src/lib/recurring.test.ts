@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { findRecurring, groupByChoice, recurringKey } from './recurring';
+import { everyMonthCandidates, findRecurring, groupByChoice, recurringKey } from './recurring';
 import { ymRange } from './series';
 import type { ExclusionMap, RecurringChoice, Transaction } from './types';
 
@@ -270,5 +270,20 @@ describe('特別費にした明細（0.12.1）', () => {
     const ts = ['2025-05', '2026-05'].map((ym, i) => tx(`${ym}-20`, -34500, '架空市 自動車税', { id: `y${i}`, large: '税・社会保障', middle: '自動車税' }));
     expect(findRecurring(ts, none, new Set()).items).toEqual(findRecurring(ts, none).items);
     expect(findRecurring(ts, none, new Set(['y0', 'y1'])).items).toEqual([]);
+  });
+
+  it('まとめて入れる候補は、12か月すべてにある毎月の支払いだけ（#70）', () => {
+    const months = ymRange('2025-11', '2026-10');
+    const ts = [
+      ...months.map((ym, i) => tx(`${ym}-27`, -6899, '架空モバイル', { id: `m${i}`, large: '通信費', middle: '携帯電話' })),
+      ...months.slice(1).map((ym, i) => tx(`${ym}-10`, -1080, '架空ミュージック', { id: `a${i}`, large: '趣味・娯楽', middle: '音楽' })),
+      ...['2024-05', '2025-05', '2026-05'].map((ym, i) => tx(`${ym}-20`, -34500, '架空市 自動車税', { id: `y${i}`, large: '税・社会保障', middle: '自動車税' })),
+    ];
+    const { items } = findRecurring(ts, none);
+    const labels = (list: typeof items) => list.map((i) => i.label);
+    expect(labels(everyMonthCandidates(groupByChoice(items, []).undecided))).toEqual(['架空モバイル']);
+    // 選んだものは undecided から外れるので、まとめて入れる候補にも出ない
+    const chosen: RecurringChoice[] = [{ key: recurringKey('架空モバイル'), label: '架空モバイル', choice: 'notFixed', decidedAt: 1 }];
+    expect(everyMonthCandidates(groupByChoice(items, chosen).undecided)).toEqual([]);
   });
 });
