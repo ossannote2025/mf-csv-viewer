@@ -9,6 +9,7 @@ import { SamplePanel } from './SamplePanel';
  * データ未取り込み時の案内（0.11.2 で並べ替え）
  * ホーム画面に追加の案内 → CSVの入手方法 → CSVファイルを選ぶ → サンプルで試す → バックアップから復元（#73）→ プライバシー
  * データがないあいだは下のタブを出さないので、復元の入口もここに置く
+ * CSVの入手方法は閉じて始める（0.16.3。#72。開いているとサンプルのボタンがスクロールしないと見えないため）
  */
 export function Onboarding() {
   const [showInstallHint] = useState(() => shouldShowInstallHint());
@@ -19,7 +20,7 @@ export function Onboarding() {
 
       {showInstallHint && <InstallHint />}
 
-      <details open className="group mt-5 rounded-xl border border-line bg-surface px-4">
+      <details className="group mt-5 rounded-xl border border-line bg-surface px-4">
         <summary className="flex min-h-12 cursor-pointer list-none items-center justify-between gap-2 font-bold [&::-webkit-details-marker]:hidden">
           CSVの入手方法
           <ChevronDown className="size-5 shrink-0 text-muted transition-transform group-open:rotate-180" />
