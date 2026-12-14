@@ -141,7 +141,7 @@ export function TransactionsTab() {
               enterKeyHint="search"
               value={filter.keyword}
               onChange={(e) => setFilter({ keyword: e.target.value })}
-              placeholder="内容・メモを検索"
+              placeholder="内容・メモ・金融機関を検索"
               className="h-11 w-full rounded-xl bg-bg pr-10 pl-10"
             />
             {filter.keyword && (

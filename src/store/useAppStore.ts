@@ -1,9 +1,9 @@
 import { create } from 'zustand';
 import { sortByDateDesc } from '../lib/aggregate';
-import { EMPTY_FILTER, type TransactionFilter } from '../lib/filter';
+import { EMPTY_FILTER, savedConditions, savedFilterPatch, type TransactionFilter } from '../lib/filter';
 import { importCsvBytes, summarize, type FileImportResult, type ImportSummary } from '../lib/importer';
 import { computeExclusions } from '../lib/rules';
-import type { DismissedCandidate, ExclusionMap, ExclusionRule, ImportRecord, RecurringChoice, SpecialFlag, Transaction } from '../lib/types';
+import type { DismissedCandidate, ExclusionMap, ExclusionRule, ImportRecord, RecurringChoice, SavedFilter, SpecialFlag, Transaction } from '../lib/types';
 import { DEFAULT_SPECIAL_SETTINGS, readSpecialSettings, splitFlags, type SpecialSettings } from '../lib/special';
 import { candidateKeys, countNewCandidates, EMPTY_DOUBLE_COUNT, findDoubleCounts, type DoubleCountResult } from '../lib/doubleCount';
 import * as repo from '../db/repo';
@@ -55,6 +55,8 @@ interface AppState {
   /** 「特別費にしない」とした明細の ID（候補に出さない） */
   notSpecial: Set<string>;
   specialSettings: SpecialSettings;
+  /** 保存した絞り込みの条件（0.18.0。古い順） */
+  savedFilters: SavedFilter[];
   /** 二重計上の候補（明細・ルール・dismissed が変わるたびに計算し直す） */
   doubleCount: DoubleCountResult;
   /** 二重計上の候補の一覧を開いているか（ym を指定するとその月の候補だけ） */
@@ -93,6 +95,11 @@ interface AppState {
   setTab: (tab: Tab) => void;
   setFilter: (patch: Partial<TransactionFilter>) => void;
   resetFilter: () => void;
+  /** 今の条件（期間を除く）を名前を付けて保存する。同じ名前があれば上書きする */
+  saveCurrentFilter: (name: string) => Promise<void>;
+  deleteSavedFilter: (id: string) => Promise<void>;
+  /** 保存した条件を当てはめる（期間は今のまま） */
+  applySavedFilter: (id: string) => void;
   /** 条件を指定して明細タブを開く */
   showTransactions: (filter: Partial<TransactionFilter>) => void;
   /** 明細タブから、移ってくる前の画面に戻る */
@@ -148,6 +155,11 @@ function withSpecial(specialFlags: SpecialFlag[]) {
   return { specialFlags, ...splitFlags(specialFlags) };
 }
 
+/** 保存した条件は保存した順に並べる */
+function sortSaved(list: SavedFilter[]): SavedFilter[] {
+  return [...list].sort((a, b) => a.createdAt - b.createdAt || a.name.localeCompare(b.name, 'ja'));
+}
+
 function errorMessage(e: unknown): string {
   return e instanceof Error ? e.message : String(e);
 }
@@ -163,6 +175,7 @@ export const useAppStore = create<AppState>((set, get) => ({
   special: new Set(),
   notSpecial: new Set(),
   specialSettings: DEFAULT_SPECIAL_SETTINGS,
+  savedFilters: [],
   doubleCount: EMPTY_DOUBLE_COUNT,
   doubleCountSheet: null,
   meta: {},
@@ -184,7 +197,7 @@ export const useAppStore = create<AppState>((set, get) => ({
   init: async () => {
     try {
       const data = await repo.loadAll();
-      set({ status: 'ready', loadError: undefined, meta: data.meta, imports: data.imports, recurringChoices: data.recurringChoices, ...withSpecial(data.specialFlags), specialSettings: readSpecialSettings(data.meta), ...withExclusions(sortByDateDesc(data.transactions), data.rules, data.dismissed) });
+      set({ status: 'ready', loadError: undefined, meta: data.meta, savedFilters: sortSaved(data.savedFilters), imports: data.imports, recurringChoices: data.recurringChoices, ...withSpecial(data.specialFlags), specialSettings: readSpecialSettings(data.meta), ...withExclusions(sortByDateDesc(data.transactions), data.rules, data.dismissed) });
       if (data.transactions.length > 0) set({ tab: 'transactions' });
       repo.requestPersistence().then((persisted) => set({ persisted }));
     } catch (e) {
@@ -204,6 +217,29 @@ export const useAppStore = create<AppState>((set, get) => ({
   setTab: (tab) => set({ tab, returnTo: null, breakdownLarge: null }),
   setFilter: (patch) => set((s) => ({ filter: { ...s.filter, ...patch } })),
   resetFilter: () => set((s) => ({ filter: { ...EMPTY_FILTER, showExcluded: s.filter.showExcluded } })),
+  saveCurrentFilter: async (name) => {
+    const trimmed = name.trim();
+    if (!trimmed) return;
+    const { filter, savedFilters } = get();
+    const same = savedFilters.find((f) => f.name === trimmed);
+    const item: SavedFilter = {
+      ...savedConditions(filter),
+      id: same?.id ?? `sf-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
+      name: trimmed,
+      createdAt: same?.createdAt ?? Date.now(),
+    };
+    await repo.putSavedFilter(item);
+    set((s) => ({ savedFilters: sortSaved([...s.savedFilters.filter((f) => f.id !== item.id), item]) }));
+  },
+  deleteSavedFilter: async (id) => {
+    await repo.deleteSavedFilter(id);
+    set((s) => ({ savedFilters: s.savedFilters.filter((f) => f.id !== id) }));
+  },
+  applySavedFilter: (id) =>
+    set((s) => {
+      const saved = s.savedFilters.find((f) => f.id === id);
+      return saved ? { filter: { ...s.filter, ...savedFilterPatch(saved) } } : {};
+    }),
   showTransactions: (patch) =>
     set((s) => ({
       tab: 'transactions',
@@ -398,7 +434,7 @@ export const useAppStore = create<AppState>((set, get) => ({
   deleteAll: async () => {
     await repo.deleteAllData();
     const data = await repo.loadAll();
-    set({ tab: 'transactions', meta: {}, imports: [], recurringChoices: [], ...withSpecial([]), specialSettings: DEFAULT_SPECIAL_SETTINGS, filter: EMPTY_FILTER, returnTo: null, summaryYm: undefined, doubleCountSheet: null, missingReview: null, reportYm: null, ...withExclusions([], data.rules, []) });
+    set({ tab: 'transactions', meta: {}, imports: [], recurringChoices: [], savedFilters: [], ...withSpecial([]), specialSettings: DEFAULT_SPECIAL_SETTINGS, filter: EMPTY_FILTER, returnTo: null, summaryYm: undefined, doubleCountSheet: null, missingReview: null, reportYm: null, ...withExclusions([], data.rules, []) });
   },
 
   deleteSample: async () => {
@@ -421,9 +457,9 @@ export const useAppStore = create<AppState>((set, get) => ({
 
   exportBackup: async () => {
     // 共有シートはタップ直後に呼ぶ必要があるため、ここまで await を挟まない
-    const { transactions, rules, meta, imports, dismissed, recurringChoices, specialFlags } = get();
+    const { transactions, rules, meta, imports, dismissed, recurringChoices, specialFlags, savedFilters } = get();
     const now = Date.now();
-    const json = JSON.stringify(createBackup(transactions, rules, imports, meta, dismissed, recurringChoices, specialFlags, now));
+    const json = JSON.stringify(createBackup(transactions, rules, imports, meta, dismissed, recurringChoices, specialFlags, savedFilters, now));
     const name = backupFileName(new Date(now));
     const file = new File([json], name, { type: 'application/json' });
 
@@ -442,6 +478,7 @@ export const useAppStore = create<AppState>((set, get) => ({
       meta: loaded.meta,
       imports: loaded.imports,
       recurringChoices: loaded.recurringChoices,
+      savedFilters: sortSaved(loaded.savedFilters),
       ...withSpecial(loaded.specialFlags),
       specialSettings: readSpecialSettings(loaded.meta),
       filter: EMPTY_FILTER,

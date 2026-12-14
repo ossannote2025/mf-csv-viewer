@@ -100,3 +100,20 @@ export interface SpecialFlag {
   special: boolean;
   decidedAt: number;
 }
+
+/**
+ * 保存した絞り込みの条件（0.18.0。提案⑦）。明細タブの絞り込みシートの上から呼び出す。
+ * 期間・固定費の帯・「除外も表示」は保存しない（期間は毎回変わることが多く、古い日付が残るため。ユーザーが選択）
+ */
+export interface SavedFilter {
+  id: string;
+  name: string;
+  keyword: string;
+  large: string[];
+  middle: string[];
+  institutions: string[];
+  flow: 'all' | 'income' | 'expense';
+  amountMin?: number;
+  amountMax?: number;
+  createdAt: number;
+}
