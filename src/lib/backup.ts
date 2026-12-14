@@ -1,5 +1,5 @@
 import { checkConditions } from './rules';
-import type { DismissedCandidate, ExclusionRule, ImportRecord, RecurringChoice, SpecialFlag, Transaction } from './types';
+import type { DismissedCandidate, ExclusionRule, ImportRecord, RecurringChoice, SavedFilter, SpecialFlag, Transaction } from './types';
 
 export const BACKUP_APP = 'mf-csv-viewer';
 /**
@@ -8,8 +8,9 @@ export const BACKUP_APP = 'mf-csv-viewer';
  * - 2：「二重ではない」とした二重計上の候補（dismissed）を追加。形式1は dismissed なしとして読む
  * - 3：固定費の候補の選択（recurringChoices）を追加（0.10.0）。形式1・2は選択なしとして読む
  * - 4：特別費の印（specialFlags）と、特別費の設定（meta の specialThreshold・specialYears）を追加（0.12.0）。形式1〜3は印なし・設定は初期値として読む
+ * - 5：保存した絞り込みの条件（savedFilters）を追加（0.18.0）。形式1〜4は保存した条件なしとして読む
  */
-export const BACKUP_FORMAT = 4;
+export const BACKUP_FORMAT = 5;
 
 export interface BackupMeta {
   lastImportAt?: number;
@@ -28,6 +29,7 @@ export interface BackupData {
   dismissed: DismissedCandidate[];
   recurringChoices: RecurringChoice[];
   specialFlags: SpecialFlag[];
+  savedFilters: SavedFilter[];
 }
 
 export function createBackup(
@@ -38,6 +40,7 @@ export function createBackup(
   dismissed: DismissedCandidate[],
   recurringChoices: RecurringChoice[],
   specialFlags: SpecialFlag[],
+  savedFilters: SavedFilter[],
   now = Date.now(),
 ): BackupData {
   return {
@@ -51,6 +54,7 @@ export function createBackup(
     dismissed,
     recurringChoices,
     specialFlags,
+    savedFilters,
   };
 }
 
@@ -187,6 +191,28 @@ function checkSpecialFlags(list: unknown): SpecialFlag[] {
     .map((f): SpecialFlag => ({ id: f.id as string, special: f.special as boolean, decidedAt: isNum(f.decidedAt) ? f.decidedAt : 0 }));
 }
 
+const strList = (v: unknown): string[] => (Array.isArray(v) ? v.filter(isStr) : []);
+const amount = (v: unknown): number | undefined => (isNum(v) && v >= 0 ? v : undefined);
+
+/** 保存した絞り込みの条件を整える（ID・名前のないものは捨て、欠けている条件は空にする）。DB から読むときにも使う */
+export function checkSavedFilters(list: unknown): SavedFilter[] {
+  if (!Array.isArray(list)) return [];
+  return list
+    .filter((s): s is Record<string, unknown> => isObj(s) && isStr(s.id) && s.id !== '' && isStr(s.name) && s.name !== '')
+    .map((s): SavedFilter => ({
+      id: s.id as string,
+      name: s.name as string,
+      keyword: isStr(s.keyword) ? s.keyword : '',
+      large: strList(s.large),
+      middle: strList(s.middle),
+      institutions: strList(s.institutions),
+      flow: s.flow === 'income' || s.flow === 'expense' ? s.flow : 'all',
+      amountMin: amount(s.amountMin),
+      amountMax: amount(s.amountMax),
+      createdAt: isNum(s.createdAt) ? s.createdAt : 0,
+    }));
+}
+
 /** バックアップJSONの文字列を検証して読み込む。問題があれば日本語のメッセージで BackupError を投げる */
 export function parseBackup(text: string): BackupData {
   let raw: unknown;
@@ -232,6 +258,8 @@ export function parseBackup(text: string): BackupData {
     recurringChoices: checkRecurringChoices(raw.recurringChoices),
     // 形式1〜3には無いので空になる
     specialFlags: checkSpecialFlags(raw.specialFlags),
+    // 形式1〜4には無いので空になる
+    savedFilters: checkSavedFilters(raw.savedFilters),
   };
 }
 

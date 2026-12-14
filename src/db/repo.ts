@@ -1,6 +1,6 @@
-import type { DismissedCandidate, ExclusionRule, ImportRecord, RecurringChoice, SpecialFlag, Transaction } from '../lib/types';
+import type { DismissedCandidate, ExclusionRule, ImportRecord, RecurringChoice, SavedFilter, SpecialFlag, Transaction } from '../lib/types';
 import { ensureBuiltinRules, repairRules } from '../lib/rules';
-import { repairTransactions, type BackupData } from '../lib/backup';
+import { checkSavedFilters, repairTransactions, type BackupData } from '../lib/backup';
 import Dexie from 'dexie';
 import { db, type MetaEntry } from './schema';
 import { isSampleId, isSampleImport } from '../lib/sample';
@@ -13,10 +13,11 @@ export interface LoadedData {
   dismissed: DismissedCandidate[];
   recurringChoices: RecurringChoice[];
   specialFlags: SpecialFlag[];
+  savedFilters: SavedFilter[];
 }
 
 export async function loadAll(): Promise<LoadedData> {
-  const [storedTransactions, storedRules, metaRows, imports, dismissed, recurringChoices, specialFlags] = await Promise.all([
+  const [storedTransactions, storedRules, metaRows, imports, dismissed, recurringChoices, specialFlags, storedFilters] = await Promise.all([
     db.transactions.toArray(),
     db.rules.toArray(),
     db.meta.toArray(),
@@ -24,6 +25,7 @@ export async function loadAll(): Promise<LoadedData> {
     db.dismissed.toArray(),
     db.recurringChoices.toArray(),
     db.specialFlags.toArray(),
+    db.savedFilters.toArray(),
   ]);
   const withBuiltin = ensureBuiltinRules(storedRules);
   if (withBuiltin.length !== storedRules.length) await db.rules.bulkPut(withBuiltin);
@@ -32,7 +34,9 @@ export async function loadAll(): Promise<LoadedData> {
   const rules = repairRules(withBuiltin);
   const meta: LoadedData['meta'] = {};
   for (const m of metaRows) meta[m.key] = m.value;
-  return { transactions, rules, meta, imports, dismissed, recurringChoices, specialFlags };
+  // 形の崩れた条件で絞り込みシートが開けなくならないように整える
+  const savedFilters = checkSavedFilters(storedFilters);
+  return { transactions, rules, meta, imports, dismissed, recurringChoices, specialFlags, savedFilters };
 }
 
 export async function saveImported(transactions: Transaction[], record: ImportRecord): Promise<void> {
@@ -130,6 +134,15 @@ export async function removeSpecialFlags(ids: string[]): Promise<void> {
   await db.specialFlags.bulkDelete(ids);
 }
 
+/** 絞り込みの条件を保存する（同じ ID は上書き） */
+export async function putSavedFilter(item: SavedFilter): Promise<void> {
+  await db.savedFilters.put(item);
+}
+
+export async function deleteSavedFilter(id: string): Promise<void> {
+  await db.savedFilters.delete(id);
+}
+
 export async function setMeta(key: MetaEntry['key'], value: number): Promise<void> {
   await db.meta.put({ key, value });
 }
@@ -140,15 +153,16 @@ export async function setMeta(key: MetaEntry['key'], value: number): Promise<voi
  * - merge: 現在のデータに追加し、同じIDの明細・ルールはバックアップの内容で上書きする
  */
 export async function restoreBackup(data: BackupData, mode: 'replace' | 'merge'): Promise<void> {
-  await db.transaction('rw', [db.transactions, db.rules, db.imports, db.meta, db.dismissed, db.recurringChoices, db.specialFlags], async () => {
+  await db.transaction('rw', [db.transactions, db.rules, db.imports, db.meta, db.dismissed, db.recurringChoices, db.specialFlags, db.savedFilters], async () => {
     if (mode === 'replace') {
-      await Promise.all([db.transactions.clear(), db.rules.clear(), db.imports.clear(), db.dismissed.clear(), db.recurringChoices.clear(), db.specialFlags.clear()]);
+      await Promise.all([db.transactions.clear(), db.rules.clear(), db.imports.clear(), db.dismissed.clear(), db.recurringChoices.clear(), db.specialFlags.clear(), db.savedFilters.clear()]);
     }
     await db.transactions.bulkPut(data.transactions);
     await db.rules.bulkPut(data.rules);
     if (data.dismissed.length) await db.dismissed.bulkPut(data.dismissed);
     if (data.recurringChoices.length) await db.recurringChoices.bulkPut(data.recurringChoices);
     if (data.specialFlags.length) await db.specialFlags.bulkPut(data.specialFlags);
+    if (data.savedFilters.length) await db.savedFilters.bulkPut(data.savedFilters);
     if (data.meta.specialThreshold !== undefined) await db.meta.put({ key: 'specialThreshold', value: data.meta.specialThreshold });
     if (data.meta.specialYears !== undefined) await db.meta.put({ key: 'specialYears', value: data.meta.specialYears });
     // 同じバックアップを何度マージしても、取り込み履歴が増えないようにする（ファイル名と日時が同じものは足さない）
@@ -161,10 +175,10 @@ export async function restoreBackup(data: BackupData, mode: 'replace' | 'merge')
   });
 }
 
-/** 全データ削除（明細・ルール・履歴・メタ情報・「二重ではない」の記録・固定費の選択・特別費の印） */
+/** 全データ削除（明細・ルール・履歴・メタ情報・「二重ではない」の記録・固定費の選択・特別費の印・保存した絞り込み） */
 export async function deleteAllData(): Promise<void> {
-  await db.transaction('rw', [db.transactions, db.rules, db.imports, db.meta, db.dismissed, db.recurringChoices, db.specialFlags], async () => {
-    await Promise.all([db.transactions.clear(), db.rules.clear(), db.imports.clear(), db.meta.clear(), db.dismissed.clear(), db.recurringChoices.clear(), db.specialFlags.clear()]);
+  await db.transaction('rw', [db.transactions, db.rules, db.imports, db.meta, db.dismissed, db.recurringChoices, db.specialFlags, db.savedFilters], async () => {
+    await Promise.all([db.transactions.clear(), db.rules.clear(), db.imports.clear(), db.meta.clear(), db.dismissed.clear(), db.recurringChoices.clear(), db.specialFlags.clear(), db.savedFilters.clear()]);
   });
 }
 
@@ -196,9 +210,10 @@ export async function loadRaw(): Promise<RawData> {
   const dismissed = await read('「二重ではない」の記録', () => db.dismissed.toArray());
   const recurringChoices = await read('固定費の選択', () => db.recurringChoices.toArray());
   const specialFlags = await read('特別費の印', () => db.specialFlags.toArray());
+  const savedFilters = checkSavedFilters(await read<unknown>('保存した絞り込み', () => db.savedFilters.toArray()));
   const meta: LoadedData['meta'] = {};
   for (const m of await read('最終取り込み日など', () => db.meta.toArray())) meta[m.key] = m.value;
-  return { transactions, rules, imports, dismissed, recurringChoices, specialFlags, meta, failed, dropped };
+  return { transactions, rules, imports, dismissed, recurringChoices, specialFlags, savedFilters, meta, failed, dropped };
 }
 
 /**
