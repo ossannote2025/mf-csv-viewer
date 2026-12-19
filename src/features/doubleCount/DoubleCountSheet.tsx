@@ -1,5 +1,6 @@
 import { useMemo, useState } from 'react';
 import { Amount } from '../../components/Amount';
+import { ChevronDown } from '../../components/Icons';
 import { Segmented } from '../../components/Chips';
 import { ConfirmDialog } from '../../components/ConfirmDialog';
 import { Sheet } from '../../components/Sheet';
@@ -280,11 +281,18 @@ function DismissedList() {
   const sorted = [...dismissed].sort((a, b) => b.dismissedAt - a.dismissedAt);
   return (
     <div className="mt-4 border-t border-line pt-2">
-      <button type="button" onClick={() => setOpen((v) => !v)} aria-expanded={open} className="min-h-11 text-sm text-accent">
-        非表示にした候補（{formatCount(dismissed.length)}）{open ? 'を閉じる' : 'をもとに戻す'}
+      <button
+        type="button"
+        onClick={() => setOpen((v) => !v)}
+        aria-expanded={open}
+        className="flex min-h-11 w-full items-center justify-between gap-2 text-left text-sm text-muted"
+      >
+        「二重ではない」にした候補（{formatCount(dismissed.length)}）
+        <ChevronDown className={`size-5 shrink-0 transition-transform ${open ? 'rotate-180' : ''}`} />
       </button>
       {open && (
         <ul className="divide-y divide-line text-sm">
+          <li className="py-2 text-xs text-muted">「もとに戻す」を押すと、候補の一覧にまた出ます。</li>
           {sorted.map((d) => (
             <li key={d.key} className="flex items-center justify-between gap-2">
               <span className="min-w-0 py-2 break-all">
