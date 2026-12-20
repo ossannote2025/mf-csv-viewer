@@ -3,6 +3,9 @@ node_modules/
 dist/
 dev-dist/
 coverage/
+# 画面の自動テスト（Playwright）の結果
+test-results/
+playwright-report/
 *.log
 .DS_Store
 .vite/
