@@ -31,6 +31,8 @@
   - Cloudflare Pages のプレビュー版の URL（ユーザーが希望）。PR を作る前にプッシュすると Cloudflare のボットが URL をコメントしないため、PR のチェック「Cloudflare Pages」の結果（`gh api repos/{owner}/{repo}/commits/{sha}/check-runs` の `output.summary`）から「Branch Preview URL」（`https://<ブランチ名の / を - にしたもの>.mf-csv-viewer.pages.dev`）を取り出して書く。デプロイがまだなら、終わってから説明を更新する
 - 変更のたびに `package.json` の `version` を上げる（設定タブに表示され、更新の確認に使う）
   - README・CLAUDE.md など、アプリに含まれないファイルだけの変更では上げない（上げると、何も変わっていないのに「新しいバージョンがあります」が出るため）
+- 依存の更新（0.18.3。#89）：Dependabot（`.github/dependabot.yml`）が月1回、npm（minor・patch／major の2つ）と GitHub Actions の更新をまとめた PR を出す。Dependabot の PR は `version` を上げないので、マージ前に作業ブランチで上げるか、マージ後に上げる
+  - `package.json` の `overrides` で、`workbox-build`（`vite-plugin-pwa` の依存）が使う `glob` を新しい版にしている（7.4.1 が脆弱性のある glob 11 を指定しているため。使っているのは `globSync` だけで、サービスワーカーの先読みの一覧が変わらないことを確認済み）。`workbox-build` が glob 12 以上に対応したら外す
 
 ## 完了報告の前に必ず通すもの
 
