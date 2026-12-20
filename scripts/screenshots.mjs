@@ -4,7 +4,8 @@
  *
  * - データはこのスクリプトが作る架空の明細だけを使う（店名・金融機関名・金額はすべて作り物）
  * - 架空の CSV はメモリ上だけで作り、ファイルには保存しない（リポジトリには置かない）
- * - Playwright（Chromium）が必要。見つからないときはメッセージを出して終了する
+ * - Playwright は devDependencies の @playwright/test を使う（#90）。Chromium は npx playwright install chromium で入れる。
+ *   別の Chromium を使うときは、環境変数 PLAYWRIGHT_CHROMIUM_EXECUTABLE にそのパスを書く
  * - 日本語フォント（Noto Sans CJK JP など）が必要。ないと中国語用のフォントで描かれ、漢字の字形が日本語と違って見える
  *   （例: Ubuntu / Debian なら apt-get install fonts-noto-cjk）
  */
@@ -24,9 +25,9 @@ const MONTHS = 24;
 const require = createRequire(import.meta.url);
 let chromium;
 try {
-  ({ chromium } = require('playwright'));
+  ({ chromium } = require('@playwright/test'));
 } catch {
-  console.error('Playwright が見つかりません。Playwright と Chromium を用意してから実行してください。');
+  console.error('Playwright が見つかりません。npm ci を実行してから、もう一度実行してください。');
   process.exit(1);
 }
 
@@ -89,14 +90,15 @@ mkdirSync(OUT_DIR, { recursive: true });
 
 const server = await preview({ root: ROOT, preview: { port: 4179, strictPort: false }, logLevel: 'error' });
 const url = server.resolvedUrls.local[0];
-const browser = await chromium.launch();
+const executablePath = process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE;
+const browser = await chromium.launch(executablePath ? { executablePath } : {});
 try {
   const page = await browser.newPage({ viewport: { width: 375, height: 740 }, deviceScaleFactor: 2, colorScheme: 'light', serviceWorkers: 'block' });
   await page.goto(url);
-  await page.waitForSelector('text=CSVファイルを選ぶ');
+  await page.getByRole('button', { name: 'CSVファイルを選ぶ' }).waitFor();
   // アプリのフォント指定は iPhone 向け（ヒラギノ）。撮影環境では日本語フォントを明示し、中国語の字形で描かれないようにする
   await page.addStyleTag({ content: `html, body, input, button, select, textarea, svg text { font-family: ${JA_FONTS} !important; }` });
-  await page.locator('input[type=file]').setInputFiles({ name: `架空データ_${END_YM}.csv`, mimeType: 'text/csv', buffer: Buffer.from(buildCsv()) });
+  await page.locator('input[type=file][accept*=csv]').setInputFiles({ name: `架空データ_${END_YM}.csv`, mimeType: 'text/csv', buffer: Buffer.from(buildCsv()) });
   await page.getByRole('button', { name: 'OK' }).click();
 
   const shot = async (name) => {

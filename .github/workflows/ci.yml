@@ -25,3 +25,17 @@ jobs:
       - run: npm run build
       - name: 色の変数の定義チェック
         run: npm run check:css
+      # 画面の自動テスト（#90）。ビルド版でサンプルを取り込み、全タブを開いてエラーが出ないか
+      - name: Chromium のインストール
+        run: npx playwright install --with-deps chromium
+      - name: 画面の自動テスト
+        run: npm run test:e2e
+      - name: 失敗したときの記録を残す
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: playwright-report
+          path: |
+            playwright-report/
+            test-results/
+          retention-days: 7

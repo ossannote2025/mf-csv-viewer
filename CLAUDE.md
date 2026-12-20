@@ -42,9 +42,14 @@ npm test
 npm run build
 npm run check:css   # ビルド後の CSS に、コードが参照する色の変数がすべて定義されているか
 npm run check:data  # 実データらしき CSV / JSON がコミットされていないか
+npm run test:e2e    # 画面の自動テスト（ビルド後に。下を参照）
 ```
 
-- 画面に関わる変更は、Playwright（プリインストール済みの Chromium）で **幅 375px（iPhone SE 相当）**、表示を確認する（明るいモードだけ。0.15.0）
+- 画面の自動テスト（#90。`e2e/smoke.spec.ts`、設定は `playwright.config.ts`）：ビルド版を `vite preview` で開き、幅 375px でサンプルを取り込み → 明細・集計（月・年・推移・カテゴリ）・見直し（固定費・特別費・二重計上）・設定を開いて、コンソールのエラー・ページのエラーが 0 件かを見る。PR の CI（`ci.yml`）で毎回動かす（公開の `deploy.yml` では動かさない。ユーザーが選択）。時間がかかりすぎないよう、まずはこの1本だけ
+  - Playwright は devDependencies の `@playwright/test`。クラウドの開発環境のプリインストールの Chromium は版が違うので、`PLAYWRIGHT_CHROMIUM_EXECUTABLE=/opt/pw-browsers/chromium-<番号>/chrome-linux64/chrome npm run test:e2e` のようにパスを渡す（`scripts/screenshots.mjs` も同じ）
+  - 画面の文言（タブ名・「サンプルをそのまま取り込む」・「取り込み結果」など）を変えたら、テストも合わせる
+
+- 画面に関わる変更は、上の自動テストに加えて、Playwright で **幅 375px（iPhone SE 相当）**、表示を確認する（明るいモードだけ。0.15.0）
   - 色は見た目だけでなく `getComputedStyle` で値を確かめる（過去に色の変数の定義漏れで色が消える不具合があった）
 - 計測や検証用の大きなデータは、作業用のスクラッチ領域に作る（リポジトリに置かない）
 
