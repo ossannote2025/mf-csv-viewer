@@ -54,7 +54,8 @@ npm run check:data  # 実データらしき CSV / JSON がコミットされて�
 - `src/store/useAppStore.ts` … アプリの状態。全明細をメモリに持ち、絞り込み・集計はメモリ上で行う。除外ルールの判定結果は `excluded`（明細ID→ルールID）
 - `src/features/` … 画面（transactions / summary（集計タブ：月・年） / charts（集計タブの月の内訳・推移・カテゴリ） / review（見直しタブ） / special / doubleCount / settings / onboarding / report）
 - タブ（0.14.0。ユーザーと相談して決定）：**明細／集計（月・年・推移・カテゴリ）／見直し（固定費・特別費・二重計上）／設定**。集計は「期間を振り返る」、見直しは「候補を見て選ぶ作業」。グラフタブは集計に入れた。「月」は月次とグラフの内訳を1画面にまとめたもの（収支 → ドーナツの内訳（大項目ごとの前月比つき）→ 前月・前年同月との比較）
-- グラフ（Recharts）は遅延読み込み（月の内訳・推移・カテゴリを開いたときに読み込む。`SummaryTab.tsx` の `lazy`）
+- グラフ（Recharts）は遅延読み込み（月の内訳・推移・カテゴリを開いたときに読み込む。`SummaryTab.tsx` の `lazyRetry`（`src/lib/lazyRetry.ts`）。失敗したら1回だけ読み直す。0.18.2。#88）。遅延読み込みを足すときは `lazy` ではなく `lazyRetry` を使い、`ErrorBoundary` で包む
+- エラーの受け止め（0.18.2。#88。`src/components/ErrorBoundary.tsx`）：画面の一部のエラーでアプリ全体が真っ白にならないように、タブの中身（`App.tsx`。タブを切り替えたら消す）・遅延読み込みのグラフ・アプリ全体（`main.tsx`。シートなどタブの外の部分のため）を包む。その部分だけに「表示できませんでした」と「もう一度読み込む」を出し、下のタブは使えるまま。起動時の失敗は従来どおり `RescueScreen`
 
 ## 守るべき仕様
 

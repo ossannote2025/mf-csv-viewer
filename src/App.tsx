@@ -1,4 +1,5 @@
 import { useEffect } from 'react';
+import { ErrorBoundary } from './components/ErrorBoundary';
 import { Page } from './components/Page';
 import { TabBar } from './components/TabBar';
 import { UpdateBanner } from './components/UpdateBanner';
@@ -13,6 +14,8 @@ import { ReviewTab } from './features/review/ReviewTab';
 import { TransactionsTab } from './features/transactions/TransactionsTab';
 import { MonthlyPrintReport } from './features/report/MonthlyPrintReport';
 import { useAppStore } from './store/useAppStore';
+
+const TAB_TITLES = { transactions: '明細', summary: '集計', review: '見直し', settings: '設定' } as const;
 
 export default function App() {
   const status = useAppStore((s) => s.status);
@@ -58,8 +61,12 @@ export default function App() {
       </Page>
     );
   } else {
-    content =
-      tab === 'transactions' ? <TransactionsTab /> : tab === 'summary' ? <SummaryTab /> : tab === 'review' ? <ReviewTab /> : <SettingsTab />;
+    // タブの中身でエラーが起きても、そのタブだけに「表示できませんでした」を出し、下のタブは使えるままにする（#88）
+    content = (
+      <ErrorBoundary page={TAB_TITLES[tab]} resetKey={tab}>
+        {tab === 'transactions' ? <TransactionsTab /> : tab === 'summary' ? <SummaryTab /> : tab === 'review' ? <ReviewTab /> : <SettingsTab />}
+      </ErrorBoundary>
+    );
   }
 
   return (
