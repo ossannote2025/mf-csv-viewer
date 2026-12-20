@@ -1,0 +1,28 @@
+# 依存ライブラリの自動更新（#89）
+# 月に1回、npm と GitHub Actions の更新をそれぞれ1つの PR にまとめて出す（PR が増えすぎないように）
+version: 2
+updates:
+  - package-ecosystem: npm
+    directory: /
+    schedule:
+      interval: monthly
+    open-pull-requests-limit: 3
+    groups:
+      # 互換性のある更新（minor・patch）は1つにまとめる
+      npm-minor-patch:
+        update-types: [minor, patch]
+      # 大きな版の更新（major）は動作確認が要るので、別の1つにまとめる
+      npm-major:
+        update-types: [major]
+    commit-message:
+      prefix: "依存の更新"
+
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: monthly
+    groups:
+      github-actions:
+        patterns: ["*"]
+    commit-message:
+      prefix: "Actions の更新"
