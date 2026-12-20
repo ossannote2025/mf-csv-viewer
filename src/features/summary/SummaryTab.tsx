@@ -1,4 +1,4 @@
-import { lazy, Suspense, useMemo } from 'react';
+import { Suspense, useMemo } from 'react';
 import { Amount } from '../../components/Amount';
 import { Segmented } from '../../components/Chips';
 import { YearReport } from './YearReport';
@@ -18,11 +18,13 @@ import { countCandidates } from '../../lib/doubleCount';
 import { specialSum } from '../../lib/special';
 import { useActiveSpecial } from '../../hooks/useActiveSpecial';
 import { SpecialNote } from '../special/SpecialNote';
+import { ErrorBoundary } from '../../components/ErrorBoundary';
+import { lazyRetry } from '../../lib/lazyRetry';
 
-// グラフ（Recharts）は大きいので、使う画面を開いたときに読み込む
-const BreakdownCard = lazy(() => import('../charts/BreakdownView').then((m) => ({ default: m.BreakdownCard })));
-const TrendView = lazy(() => import('../charts/TrendView').then((m) => ({ default: m.TrendView })));
-const CategoryView = lazy(() => import('../charts/CategoryView').then((m) => ({ default: m.CategoryView })));
+// グラフ（Recharts）は大きいので、使う画面を開いたときに読み込む（失敗したら1回だけ読み直す。#88）
+const BreakdownCard = lazyRetry(() => import('../charts/BreakdownView').then((m) => m.BreakdownCard));
+const TrendView = lazyRetry(() => import('../charts/TrendView').then((m) => m.TrendView));
+const CategoryView = lazyRetry(() => import('../charts/CategoryView').then((m) => m.CategoryView));
 
 const loading = <p className="py-24 text-center text-muted">読み込み中…</p>;
 
@@ -52,7 +54,9 @@ export function SummaryTab() {
       ) : mode === 'year' ? (
         <YearReport />
       ) : (
-        <Suspense fallback={loading}>{mode === 'trend' ? <TrendView /> : <CategoryView />}</Suspense>
+        <ErrorBoundary resetKey={mode}>
+          <Suspense fallback={loading}>{mode === 'trend' ? <TrendView /> : <CategoryView />}</Suspense>
+        </ErrorBoundary>
       )}
     </Page>
   );
@@ -147,9 +151,11 @@ function MonthlyReport() {
         </button>
       </Card>
 
-      <Suspense fallback={<div className="mx-4 mt-4 h-96 rounded-2xl bg-surface shadow-sm" />}>
-        <BreakdownCard ym={ym} prevCats={prev?.cats ?? null} />
-      </Suspense>
+      <ErrorBoundary resetKey={ym}>
+        <Suspense fallback={<div className="mx-4 mt-4 h-96 rounded-2xl bg-surface shadow-sm" />}>
+          <BreakdownCard ym={ym} prevCats={prev?.cats ?? null} />
+        </Suspense>
+      </ErrorBoundary>
 
       <Card title="前月・前年同月との比較">
         <table className="tabular w-full text-sm">
