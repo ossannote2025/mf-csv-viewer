@@ -9,6 +9,7 @@ import { formatCount } from '../../lib/format';
 import { getStorageEstimate } from '../../db/repo';
 import { useAppStore } from '../../store/useAppStore';
 import { ImportPanel } from './ImportPanel';
+import { UNOFFICIAL_NOTE } from '../../lib/appInfo';
 import { Sheet } from '../../components/Sheet';
 import { SamplePanel } from '../onboarding/SamplePanel';
 import { countSample, hasOwnTransactions } from '../../lib/sample';
@@ -330,6 +331,7 @@ function About() {
           アクセス解析や外部サービスの読み込みもしていません。
         </p>
       </div>
+      <p className="mt-3 text-sm leading-relaxed">{UNOFFICIAL_NOTE}</p>
       <button type="button" onClick={() => setLicenseOpen(true)} className="mt-3 flex min-h-11 w-full items-center justify-between border-t border-line text-left text-sm">
         <span>ライセンス</span>
         <ChevronRight className="size-5 shrink-0 text-muted" />

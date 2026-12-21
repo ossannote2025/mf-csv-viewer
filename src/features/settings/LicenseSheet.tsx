@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Sheet } from '../../components/Sheet';
+import { UNOFFICIAL_NOTE } from '../../lib/appInfo';
 
 type Licenses = typeof import('virtual:third-party-licenses');
 
@@ -29,7 +30,7 @@ export function LicenseSheet({ open, onClose }: { open: boolean; onClose: () => 
         <a href={REPO_URL} target="_blank" rel="noopener noreferrer" className="text-accent underline">
           GitHub
         </a>
-        にあります。
+        にあります。{UNOFFICIAL_NOTE}
       </p>
       {data && <LicenseText text={data.appLicense} />}
 

@@ -3,7 +3,10 @@ import { UploadIcon } from '../../components/Icons';
 import { hasFinePointer } from '../../lib/platform';
 import { useAppStore } from '../../store/useAppStore';
 
-/** CSVの取り込み（ファイル選択＋ドラッグ&ドロップ） */
+/**
+ * CSVの取り込み（ファイル選択＋ドラッグ&ドロップ）
+ * compact：最初の画面用。「複数ファイルを選べる」の補足を省く（CSVの入手方法の手順3に書いてあるため。0.18.5）
+ */
 export function ImportPanel({ compact }: { compact?: boolean }) {
   const importFiles = useAppStore((s) => s.importFiles);
   const progress = useAppStore((s) => s.importProgress);
@@ -54,7 +57,7 @@ export function ImportPanel({ compact }: { compact?: boolean }) {
         <UploadIcon className="size-5" />
         CSVファイルを選ぶ
       </button>
-      {!compact && (
+      {!compact ? (
         <p className="mt-3 text-xs leading-relaxed text-muted">
           複数ファイルをまとめて選べます（10年分・120ファイルでもOK）。
           {finePointer && (
@@ -64,6 +67,8 @@ export function ImportPanel({ compact }: { compact?: boolean }) {
             </>
           )}
         </p>
+      ) : (
+        finePointer && <p className="mt-3 text-xs leading-relaxed text-muted">PCではここにファイルをドラッグ&ドロップできます。</p>
       )}
     </div>
   );

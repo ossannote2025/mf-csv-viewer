@@ -29,9 +29,6 @@ export function SamplePanel({ onImport }: { onImport?: () => void }) {
   const ready = !!files && !busy;
   return (
     <div className="text-sm leading-relaxed">
-      <p className="text-muted">
-        架空の家計（{formatYm(SAMPLE_PERIOD.from)}〜{formatYm(SAMPLE_PERIOD.to)}）の CSV です。店名・金融機関名はすべて架空です。
-      </p>
       <button
         type="button"
         disabled={!ready}
@@ -40,11 +37,14 @@ export function SamplePanel({ onImport }: { onImport?: () => void }) {
           void importFiles(files);
           onImport?.();
         }}
-        className="mt-3 flex h-12 w-full items-center justify-center gap-2 rounded-xl border border-accent font-bold text-accent disabled:opacity-50"
+        className="flex h-12 w-full items-center justify-center gap-2 rounded-xl border border-accent font-bold text-accent disabled:opacity-50"
       >
         <FlaskIcon className="size-5" />
         サンプルをそのまま取り込む
       </button>
+      <p className="mt-2 text-muted">
+        架空の家計（{formatYm(SAMPLE_PERIOD.from)}〜{formatYm(SAMPLE_PERIOD.to)}）の CSV です。店名・金融機関名はすべて架空です。
+      </p>
       {!files && !error && <p className="mt-2 text-xs text-muted">準備しています…</p>}
       {error && <p className="mt-2 text-xs text-danger">{error}</p>}
       <details className="group mt-2">
