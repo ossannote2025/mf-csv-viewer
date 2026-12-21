@@ -4,23 +4,27 @@ import { ChevronDown, LockIcon } from '../../components/Icons';
 import { ImportPanel } from '../settings/ImportPanel';
 import { RestoreButton } from '../settings/RestoreButton';
 import { SamplePanel } from './SamplePanel';
+import { UNOFFICIAL_NOTE } from '../../lib/appInfo';
 
 /**
  * データ未取り込み時の案内（0.11.2 で並べ替え）
  * ホーム画面に追加の案内 → CSVの入手方法 → CSVファイルを選ぶ → サンプルで試す → バックアップから復元（#73）→ プライバシー
  * データがないあいだは下のタブを出さないので、復元の入口もここに置く
  * CSVの入手方法は閉じて始める（0.16.3。#72。開いているとサンプルのボタンがスクロールしないと見えないため）
+ * 0.18.5：iPhone SE の Safari（見える高さ約 548px）でも、スクロールせずにサンプルのボタンが見えるようにする。
+ * ホーム画面に追加の案内は折りたたみ、「CSVファイルを選ぶ」の補足（複数選択できる）は入手方法の手順3にあるので省き、
+ * サンプルの説明はボタンの下に置く
  */
 export function Onboarding() {
   const [showInstallHint] = useState(() => shouldShowInstallHint());
   return (
-    <div className="px-4 py-6">
+    <div className="px-4 pt-4 pb-6">
       <h2 className="text-xl font-bold">はじめに CSV を取り込みましょう</h2>
       <p className="mt-2 text-sm text-muted">マネーフォワードMEの「収入・支出詳細」CSVを読み込むと、明細の検索や集計ができます。</p>
 
       {showInstallHint && <InstallHint />}
 
-      <details className="group mt-5 rounded-xl border border-line bg-surface px-4">
+      <details className="group mt-4 rounded-xl border border-line bg-surface px-4">
         <summary className="flex min-h-12 cursor-pointer list-none items-center justify-between gap-2 font-bold [&::-webkit-details-marker]:hidden">
           CSVの入手方法
           <ChevronDown className="size-5 shrink-0 text-muted transition-transform group-open:rotate-180" />
@@ -40,13 +44,12 @@ export function Onboarding() {
         </ol>
       </details>
 
-      <div className="mt-5">
-        <ImportPanel />
+      <div className="mt-4">
+        <ImportPanel compact />
       </div>
 
-      <section className="mt-5 rounded-xl border border-line bg-surface p-4">
+      <section className="mt-4 rounded-xl border border-line bg-surface p-4">
         <h3 className="font-bold">まずはサンプルで試す</h3>
-        <p className="mt-1 text-sm text-muted">自分のデータを入れる前に、架空のデータでどんなことができるかを確かめられます。</p>
         <div className="mt-3">
           <SamplePanel />
         </div>
@@ -64,20 +67,32 @@ export function Onboarding() {
         <LockIcon className="size-6 shrink-0 text-accent" />
         <p>データはこの端末のブラウザ内だけに保存され、外部のサーバーには一切送信されません。</p>
       </div>
+
+      <p className="mt-4 text-xs leading-relaxed text-muted">{UNOFFICIAL_NOTE}</p>
     </div>
   );
 }
 
-/** iPhone・iPad のブラウザで開いているときの「ホーム画面に追加」の案内（0.11.1） */
+/**
+ * iPhone・iPad のブラウザで開いているときの「ホーム画面に追加」の案内（0.11.1）
+ * 0.18.5：見出しと一言だけを出し、理由と手順は「追加のしかた」に折りたたむ（開いたままだと高さが 350px ほどあり、
+ * iPhone の Safari でサンプルのボタンがスクロールしないと見えなかったため）
+ */
 function InstallHint() {
   return (
-    <section className="mt-5 rounded-xl bg-accent-soft p-4 text-sm leading-relaxed" aria-label="ホーム画面に追加">
-      <h3 className="font-bold">ホーム画面に追加してから使うのがおすすめ</h3>
-      <p className="mt-1">
+    <details className="group mt-4 rounded-xl bg-accent-soft px-4 text-sm leading-relaxed" aria-label="ホーム画面に追加">
+      <summary className="flex min-h-12 cursor-pointer list-none items-center justify-between gap-2 py-2.5 [&::-webkit-details-marker]:hidden">
+        <span>
+          <span className="block font-bold">ホーム画面に追加して使うのがおすすめ</span>
+          <span className="block text-accent underline-offset-2 group-open:hidden">追加のしかた</span>
+        </span>
+        <ChevronDown className="size-5 shrink-0 text-accent transition-transform group-open:rotate-180" />
+      </summary>
+      <p>
         ホーム画面に追加したアプリと Safari では、<b>データの保存場所が別</b>です。先に追加して、ホーム画面のアイコンから開いてから取り込んでください。
         Safariのままだと、しばらく使わないとデータが消えることがあります。
       </p>
-      <ol className="mt-3 space-y-2">
+      <ol className="mt-3 space-y-2 pb-4">
         <HintStep n={1}>
           画面下の「<b>…</b>」→「<b>共有</b>」をタップ（共有ボタン（□に↑）が見えていれば、それをタップ）
         </HintStep>
@@ -86,7 +101,7 @@ function InstallHint() {
         </HintStep>
         <HintStep n={3}>ホーム画面のアイコンから開いて、CSVを取り込む</HintStep>
       </ol>
-    </section>
+    </details>
   );
 }
 

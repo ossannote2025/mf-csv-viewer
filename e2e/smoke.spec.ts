@@ -70,7 +70,34 @@ test('サンプルを取り込み、全タブを開いてもエラーが出な�
   // 設定
   await openTab(page, '設定');
   await expect(page.getByText(/バージョン \d+\.\d+\.\d+/)).toBeVisible();
+  await expect(page.getByText('株式会社マネーフォワードとは関係のない、個人が作った非公式ツールです。')).toBeVisible();
   await expectNoErrorBoundary(page);
 
   expect(errors, errors.join('\n')).toEqual([]);
+});
+
+/**
+ * 最初の画面で、スクロールしなくても「サンプルをそのまま取り込む」が見えること（0.18.5）。
+ * iPhone の Safari で開いた形（「ホーム画面に追加」の案内あり・タッチ端末）にし、
+ * 見える高さは iPhone SE の Safari のツールバーを除いた約 548px にする
+ */
+test.describe('最初の画面（iPhone SE の Safari）', () => {
+  test.use({
+    viewport: { width: 375, height: 548 },
+    isMobile: true,
+    hasTouch: true,
+    userAgent:
+      'Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Mobile/15E148 Safari/604.1',
+  });
+
+  test('スクロールせずにサンプルのボタンが見える', async ({ page }) => {
+    await page.goto('./');
+    await expect(page.getByLabel('ホーム画面に追加')).toBeVisible();
+    const sample = page.getByRole('button', { name: 'サンプルをそのまま取り込む' });
+    await expect(sample).toBeVisible();
+    const box = await sample.boundingBox();
+    expect(box).not.toBeNull();
+    expect(box!.y + box!.height).toBeLessThanOrEqual(548);
+    await expect(page.getByText('株式会社マネーフォワードとは関係のない、個人が作った非公式ツールです。')).toBeAttached();
+  });
 });
