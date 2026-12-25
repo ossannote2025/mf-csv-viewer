@@ -17,8 +17,8 @@ export function ImportPanel({ compact }: { compact?: boolean }) {
 
   const handleFiles = (list: FileList | null) => {
     if (!list || list.length === 0) return;
-    const files = Array.from(list).filter((f) => /\.(csv|txt)$/i.test(f.name) || f.type.includes('csv') || f.type === '');
-    void importFiles(files);
+    // CSV ではないファイルも渡し、「取り込めなかったファイル」に理由を出す（#109）
+    void importFiles(Array.from(list));
   };
 
   const onDrop = (e: DragEvent) => {

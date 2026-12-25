@@ -1,7 +1,7 @@
 import { readFileSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { importCsvBytes, mergeById, summarize } from './importer';
+import { importCsvBytes, isCsvLike, mergeById, summarize } from './importer';
 import type { Transaction } from './types';
 
 const SAMPLE_DIR = join(__dirname, '../../sample');
@@ -12,6 +12,22 @@ function tx(id: string, amount = -100): Transaction {
     memo: '', isTarget: true, isTransfer: false, sourceFile: 'f', row: 2, importedAt: 0,
   };
 }
+
+describe('isCsvLike', () => {
+  it('CSV と、種類の分からないファイルは取り込みを試す', () => {
+    expect(isCsvLike({ name: '収入・支出詳細.CSV', type: 'application/vnd.ms-excel' })).toBe(true); // Excel の入った Windows
+    expect(isCsvLike({ name: 'a.txt', type: 'text/plain' })).toBe(true);
+    expect(isCsvLike({ name: 'data', type: 'text/csv' })).toBe(true);
+    expect(isCsvLike({ name: 'data', type: '' })).toBe(true);
+  });
+  it('Excel・画像・PDF などは除く', () => {
+    expect(isCsvLike({ name: 'a.xlsx', type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' })).toBe(false);
+    expect(isCsvLike({ name: 'a.xlsx', type: '' })).toBe(false);
+    expect(isCsvLike({ name: 'a.numbers', type: '' })).toBe(false);
+    expect(isCsvLike({ name: 'a.png', type: 'image/png' })).toBe(false);
+    expect(isCsvLike({ name: 'a.pdf', type: 'application/pdf' })).toBe(false);
+  });
+});
 
 describe('mergeById', () => {
   it('新しいIDは追加、既存IDは上書きとして数える', () => {

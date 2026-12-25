@@ -1,7 +1,7 @@
 import { create } from 'zustand';
 import { sortByDateDesc } from '../lib/aggregate';
 import { EMPTY_FILTER, savedConditions, savedFilterPatch, type TransactionFilter } from '../lib/filter';
-import { importCsvBytes, summarize, type FileImportResult, type ImportSummary } from '../lib/importer';
+import { importCsvBytes, isCsvLike, NOT_CSV_ERROR, summarize, type FileImportResult, type ImportSummary } from '../lib/importer';
 import { computeExclusions } from '../lib/rules';
 import type { DismissedCandidate, ExclusionMap, ExclusionRule, ImportRecord, RecurringChoice, SavedFilter, SpecialFlag, Transaction } from '../lib/types';
 import { DEFAULT_SPECIAL_SETTINGS, readSpecialSettings, splitFlags, type SpecialSettings } from '../lib/special';
@@ -323,6 +323,11 @@ export const useAppStore = create<AppState>((set, get) => ({
         const file = sorted[i];
         set({ importProgress: { phase: 'read', current: i + 1, total: sorted.length, fileName: file.name } });
         const importedAt = Date.now();
+        if (!isCsvLike(file)) {
+          // 動画などの大きなファイルかもしれないので、中身は読まない
+          results.push(failedResult(file.name, NOT_CSV_ERROR));
+          continue;
+        }
         try {
           const bytes = await file.arrayBuffer();
           const { result, transactions } = importCsvBytes(bytes, file.name, byId, importedAt);
