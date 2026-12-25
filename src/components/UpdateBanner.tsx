@@ -1,4 +1,5 @@
 import { useRegisterSW } from 'virtual:pwa-register/react';
+import { watchForUpdates } from '../lib/updateCheck';
 
 /** 新しいバージョンが配信されたときの案内 */
 export function UpdateBanner({ aboveTabBar = true }: { aboveTabBar?: boolean }) {
@@ -7,8 +8,7 @@ export function UpdateBanner({ aboveTabBar = true }: { aboveTabBar?: boolean }) 
     updateServiceWorker,
   } = useRegisterSW({
     onRegisteredSW(_url, registration) {
-      // 開きっぱなしでも1時間ごとに更新を確認する
-      if (registration) setInterval(() => void registration.update(), 60 * 60 * 1000);
+      if (registration) watchForUpdates(() => registration.update());
     },
   });
 
