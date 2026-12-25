@@ -9,7 +9,7 @@ import { candidateKeys, countNewCandidates, EMPTY_DOUBLE_COUNT, findDoubleCounts
 import * as db from '../db/repo';
 import { saving } from '../lib/saveError';
 import type { RangePreset } from '../lib/series';
-import { backupFileName, createBackup, parseBackup } from '../lib/backup';
+import { backupFileName, createBackup, type BackupData } from '../lib/backup';
 import { saveFile } from '../lib/saveFile';
 import { isSampleId, isSampleImport } from '../lib/sample';
 import { countInSpans, findMissing, looksLikeDeletedInSource, type DateSpan } from '../lib/missing';
@@ -168,7 +168,8 @@ interface AppState {
   /** バックアップを書き出す。iPhoneでは共有シート（「ファイル」に保存）を使う */
   exportBackup: () => Promise<'shared' | 'downloaded' | 'cancelled'>;
   /** バックアップから復元する（エラー時は BackupError などを投げる） */
-  restoreBackup: (file: File, mode: 'replace' | 'merge') => Promise<{ count: number }>;
+  /** 読み込んだバックアップ（parseBackup の結果）で復元する */
+  restoreBackup: (data: BackupData, mode: 'replace' | 'merge') => Promise<{ count: number }>;
 }
 
 function withExclusions(transactions: Transaction[], rules: ExclusionRule[], dismissed: DismissedCandidate[]) {
@@ -513,8 +514,7 @@ export const useAppStore = create<AppState>((set, get) => ({
     return result;
   },
 
-  restoreBackup: async (file, mode) => {
-    const data = parseBackup(await file.text());
+  restoreBackup: async (data, mode) => {
     await repo.restoreBackup(data, mode);
     const loaded = await repo.loadAll();
     set({

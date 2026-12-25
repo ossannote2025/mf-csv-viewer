@@ -20,7 +20,7 @@ export function ConfirmDialog({ open, title, message, confirmLabel, danger, requ
   return (
     <div className="fixed inset-0 z-[60] flex items-center justify-center p-4" role="alertdialog" aria-modal="true" aria-label={title}>
       <div className="absolute inset-0 bg-black/40" onClick={busy ? undefined : onCancel} />
-      <div className="relative w-full max-w-sm rounded-2xl bg-surface p-5 shadow-xl">
+      <div className="relative max-h-full w-full max-w-sm overflow-y-auto rounded-2xl bg-surface p-5 shadow-xl">
         <h2 className="text-lg font-bold">{title}</h2>
         <div className="mt-2 text-sm leading-relaxed text-muted">{message}</div>
         {requireText && (

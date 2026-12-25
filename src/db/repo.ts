@@ -171,7 +171,8 @@ export async function restoreBackup(data: BackupData, mode: 'replace' | 'merge')
     const fresh = data.imports.filter((r) => !seen.has(key(r)) && !!seen.add(key(r)));
     if (fresh.length) await db.imports.bulkAdd(fresh.map((r) => ({ ...r })));
     if (data.meta.lastImportAt) await db.meta.put({ key: 'lastImportAt', value: data.meta.lastImportAt });
-    if (data.exportedAt) await db.meta.put({ key: 'lastBackupAt', value: data.exportedAt });
+    // マージでは最終バックアップ日を変えない（もとからあったデータは、読み込んだファイルに入っていないため。#105）
+    if (mode === 'replace' && data.exportedAt) await db.meta.put({ key: 'lastBackupAt', value: data.exportedAt });
   });
 }
 
