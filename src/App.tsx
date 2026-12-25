@@ -2,6 +2,7 @@ import { useEffect } from 'react';
 import { ErrorBoundary } from './components/ErrorBoundary';
 import { Page } from './components/Page';
 import { TabBar } from './components/TabBar';
+import { SaveErrorDialog } from './components/SaveErrorDialog';
 import { UpdateBanner } from './components/UpdateBanner';
 import { Onboarding } from './features/onboarding/Onboarding';
 import { DoubleCountSheet } from './features/doubleCount/DoubleCountSheet';
@@ -77,6 +78,7 @@ export default function App() {
       {status === 'ready' && <MissingSheet />}
       {status === 'ready' && hasData && reportYm && <MonthlyPrintReport ym={reportYm} />}
       <ImportDialogs />
+      <SaveErrorDialog />
       <UpdateBanner aboveTabBar={status === 'ready' && hasData} />
     </>
   );
