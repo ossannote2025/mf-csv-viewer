@@ -1,4 +1,5 @@
 import { checkConditions } from './rules';
+import { isSampleId, isSampleImport } from './sample';
 import type { DismissedCandidate, ExclusionRule, ImportRecord, RecurringChoice, SavedFilter, SpecialFlag, Transaction } from './types';
 
 export const BACKUP_APP = 'mf-csv-viewer';
@@ -261,6 +262,37 @@ export function parseBackup(text: string): BackupData {
     // 形式1〜4には無いので空になる
     savedFilters: checkSavedFilters(raw.savedFilters),
   };
+}
+
+/** 明細の最初と最後の年月（'YYYY-MM'）。0件なら null */
+export function transactionPeriod(transactions: readonly Pick<Transaction, 'ym'>[]): { from: string; to: string } | null {
+  if (transactions.length === 0) return null;
+  let from = transactions[0].ym;
+  let to = from;
+  for (const { ym } of transactions) {
+    if (ym < from) from = ym;
+    if (ym > to) to = ym;
+  }
+  return { from, to };
+}
+
+/**
+ * バックアップが今のデータより古そうか（復元の確認で注意を出す。#106）。
+ * 最後の明細の日付が今のデータより前か、最後に取り込んだ日時より前に書き出したものなら true。
+ * 今のデータのうちサンプルの明細・取り込みは比べない（消えても困らないため）
+ */
+export function backupIsOlder(
+  data: Pick<BackupData, 'exportedAt' | 'transactions'>,
+  current: { transactions: readonly Pick<Transaction, 'id' | 'date'>[]; imports: readonly Pick<ImportRecord, 'fileName' | 'importedAt'>[] },
+): boolean {
+  let currentLast = '';
+  for (const t of current.transactions) if (t.date > currentLast && !isSampleId(t.id)) currentLast = t.date;
+  if (!currentLast) return false;
+  let backupLast = '';
+  for (const t of data.transactions) if (t.date > backupLast) backupLast = t.date;
+  if (backupLast < currentLast) return true;
+  // 書き出した日時の分からないファイル（0）は、明細の日付だけで決める
+  return data.exportedAt > 0 && current.imports.some((r) => !isSampleImport(r) && r.importedAt > data.exportedAt);
 }
 
 /** 最終バックアップから30日以上（または未実施）なら true */

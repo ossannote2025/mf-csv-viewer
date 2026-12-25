@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { backupFileName, backupIsStale, BackupError, createBackup, parseBackup, repairTransaction, repairTransactions } from './backup';
+import { backupFileName, backupIsOlder, backupIsStale, BackupError, createBackup, parseBackup, repairTransaction, repairTransactions, transactionPeriod } from './backup';
 import { BUILTIN_RULES } from './rules';
 import type { DismissedCandidate, ExclusionRule, Transaction } from './types';
 
@@ -158,3 +158,36 @@ describe('形の崩れた明細を整える', () => {
   });
 });
 
+
+describe('復元の確認に出す内容（#106）', () => {
+  it('明細の期間は並び順によらず求め、0件なら null', () => {
+    expect(transactionPeriod([{ ym: '2025-08' }, { ym: '2023-01' }, { ym: '2026-12' }])).toEqual({ from: '2023-01', to: '2026-12' });
+    expect(transactionPeriod([])).toBeNull();
+  });
+
+  const at = (date: string, id = 'A1') => ({ ...tx, id, date });
+  const imported = (importedAt: number, fileName = 'a.csv') => ({ fileName, importedAt });
+
+  it('最後の明細が今のデータより前なら古い', () => {
+    const current = { transactions: [at('2025-09-10'), at('2025-01-01')], imports: [] };
+    expect(backupIsOlder({ exportedAt: 100, transactions: [at('2025-09-09')] }, current)).toBe(true);
+    expect(backupIsOlder({ exportedAt: 100, transactions: [at('2025-09-10')] }, current)).toBe(false);
+    expect(backupIsOlder({ exportedAt: 100, transactions: [] }, current)).toBe(true);
+  });
+
+  it('最後の明細が同じでも、書き出したあとに取り込んでいれば古い', () => {
+    const data = { exportedAt: 100, transactions: [at('2025-09-10')] };
+    const current = (importedAt: number) => ({ transactions: [at('2025-09-10')], imports: [imported(1), imported(importedAt)] });
+    expect(backupIsOlder(data, current(101))).toBe(true);
+    expect(backupIsOlder(data, current(100))).toBe(false);
+    // 書き出した日時が分からないときは、明細の日付だけで決める
+    expect(backupIsOlder({ ...data, exportedAt: 0 }, current(101))).toBe(false);
+  });
+
+  it('今のデータのうち、サンプルの明細・取り込みは比べない', () => {
+    const data = { exportedAt: 100, transactions: [at('2025-09-10')] };
+    const sampleImport = imported(200, 'mf-sample-2026.csv');
+    expect(backupIsOlder(data, { transactions: [at('2026-10-01', 'SAMPLE0001')], imports: [sampleImport] })).toBe(false);
+    expect(backupIsOlder(data, { transactions: [at('2026-10-01', 'SAMPLE0001'), at('2025-09-10')], imports: [sampleImport] })).toBe(false);
+  });
+});
