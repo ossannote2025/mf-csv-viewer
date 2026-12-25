@@ -44,6 +44,18 @@ export function mergeById(existing: Map<string, Transaction>, incoming: Transact
   return { added, updated };
 }
 
+/** CSV ではないファイルを選んだ・ドロップしたときの理由（#109） */
+export const NOT_CSV_ERROR = 'CSVファイルではありません。マネーフォワードMEからダウンロードしたCSVを選んでください。';
+
+/**
+ * 取り込みを試すファイルか。種類が分からないもの（type が空）は中身を読んで判断するが、
+ * Excel・Numbers は拡張子で分かるので除く（PC によっては type が空になるため）
+ */
+export function isCsvLike(file: { name: string; type: string }): boolean {
+  if (/\.(csv|txt)$/i.test(file.name) || file.type.includes('csv')) return true;
+  return file.type === '' && !/\.(xls[xmb]?|numbers)$/i.test(file.name);
+}
+
 /** バイト列 → 解析 → マージまでを1ファイル分行う（DB保存は呼び出し側） */
 export function importCsvBytes(
   bytes: ArrayBuffer | Uint8Array,
