@@ -6,12 +6,34 @@ import { computeExclusions } from '../lib/rules';
 import type { DismissedCandidate, ExclusionMap, ExclusionRule, ImportRecord, RecurringChoice, SavedFilter, SpecialFlag, Transaction } from '../lib/types';
 import { DEFAULT_SPECIAL_SETTINGS, readSpecialSettings, splitFlags, type SpecialSettings } from '../lib/special';
 import { candidateKeys, countNewCandidates, EMPTY_DOUBLE_COUNT, findDoubleCounts, type DoubleCountResult } from '../lib/doubleCount';
-import * as repo from '../db/repo';
+import * as db from '../db/repo';
+import { saving } from '../lib/saveError';
 import type { RangePreset } from '../lib/series';
 import { backupFileName, createBackup, parseBackup } from '../lib/backup';
 import { saveFile } from '../lib/saveFile';
 import { isSampleId, isSampleImport } from '../lib/sample';
 import { countInSpans, findMissing, looksLikeDeletedInSource, type DateSpan } from '../lib/missing';
+
+/** 画面の操作から呼ぶ書き込みは、失敗したら SaveError を投げる（案内は SaveErrorDialog がまとめて出す。#103） */
+const repo = {
+  ...db,
+  saveRule: saving(db.saveRule),
+  deleteRule: saving(db.deleteRule),
+  saveRules: saving(db.saveRules),
+  addDismissed: saving(db.addDismissed),
+  removeDismissed: saving(db.removeDismissed),
+  putRecurringChoices: saving(db.putRecurringChoices),
+  removeRecurringChoices: saving(db.removeRecurringChoices),
+  putSpecialFlags: saving(db.putSpecialFlags),
+  removeSpecialFlags: saving(db.removeSpecialFlags),
+  putSavedFilter: saving(db.putSavedFilter),
+  deleteSavedFilter: saving(db.deleteSavedFilter),
+  setMeta: saving(db.setMeta),
+  deleteMonth: saving(db.deleteMonth),
+  deleteTransactions: saving(db.deleteTransactions),
+  deleteSampleData: saving(db.deleteSampleData),
+  deleteAllData: saving(db.deleteAllData),
+};
 
 /** 0.14.0：グラフタブを集計に入れ、固定費・特別費・二重計上を「見直し」タブに集めた */
 export type Tab = 'transactions' | 'summary' | 'review' | 'settings';
@@ -88,6 +110,9 @@ interface AppState {
   importProgress: ImportProgress | null;
   /** newDoubleCount：この取り込みで新しく見つかった二重計上の候補の件数。missing：今回の CSV にない明細 */
   importSummary: (ImportSummary & { newDoubleCount: number; missing: MissingReview | null }) | null;
+  /** 端末に保存できなかったときのエラーの内容（案内を出す。null なら出さない。#103） */
+  saveError: string | null;
+  setSaveError: (message: string | null) => void;
   /** 「CSV にない明細」の一覧を開いているか */
   missingReview: MissingReview | null;
 
@@ -192,6 +217,8 @@ export const useAppStore = create<AppState>((set, get) => ({
   reportYm: null,
   importProgress: null,
   importSummary: null,
+  saveError: null,
+  setSaveError: (saveError) => set({ saveError }),
   missingReview: null,
 
   init: async () => {
@@ -279,79 +306,89 @@ export const useAppStore = create<AppState>((set, get) => ({
 
   importFiles: async (files) => {
     if (files.length === 0 || get().importProgress) return;
-    // 取り込みの前からあった二重計上の候補（取り込み後に「新しく見つかった件数」を出すため）
-    const candidatesBefore = candidateKeys(get().doubleCount);
-    const byId = new Map(get().transactions.map((t) => [t.id, t]));
-    /** 今回の取り込みで追加・上書きされる明細（同じIDは後のファイルが優先） */
-    const changed = new Map<string, Transaction>();
-    const results: FileImportResult[] = [];
-    const newImports: ImportRecord[] = [];
-    // 名前順に取り込む（同じIDが複数ファイルにある場合の上書き順を安定させる）
-    const sorted = [...files].sort((a, b) => a.name.localeCompare(b.name, 'ja'));
+    try {
+      // 取り込みの前からあった二重計上の候補（取り込み後に「新しく見つかった件数」を出すため）
+      const candidatesBefore = candidateKeys(get().doubleCount);
+      const byId = new Map(get().transactions.map((t) => [t.id, t]));
+      /** 今回の取り込みで追加・上書きされる明細（同じIDは後のファイルが優先） */
+      const changed = new Map<string, Transaction>();
+      const results: FileImportResult[] = [];
+      const newImports: ImportRecord[] = [];
+      // 名前順に取り込む（同じIDが複数ファイルにある場合の上書き順を安定させる）
+      const sorted = [...files].sort((a, b) => a.name.localeCompare(b.name, 'ja'));
 
-    // 1. すべてのファイルを読み込んで解析する（まだ保存しない）
-    for (let i = 0; i < sorted.length; i++) {
-      const file = sorted[i];
-      set({ importProgress: { phase: 'read', current: i + 1, total: sorted.length, fileName: file.name } });
-      const importedAt = Date.now();
-      try {
-        const bytes = await file.arrayBuffer();
-        const { result, transactions } = importCsvBytes(bytes, file.name, byId, importedAt);
-        if (result.ok) {
-          for (const t of transactions) changed.set(t.id, t);
-          newImports.push({ fileName: file.name, importedAt, rowCount: result.rowCount, added: result.added, updated: result.updated });
+      // 1. すべてのファイルを読み込んで解析する（まだ保存しない）
+      for (let i = 0; i < sorted.length; i++) {
+        const file = sorted[i];
+        set({ importProgress: { phase: 'read', current: i + 1, total: sorted.length, fileName: file.name } });
+        const importedAt = Date.now();
+        try {
+          const bytes = await file.arrayBuffer();
+          const { result, transactions } = importCsvBytes(bytes, file.name, byId, importedAt);
+          if (result.ok) {
+            for (const t of transactions) changed.set(t.id, t);
+            newImports.push({ fileName: file.name, importedAt, rowCount: result.rowCount, added: result.added, updated: result.updated });
+          }
+          results.push(result);
+        } catch (e) {
+          results.push(failedResult(file.name, `ファイルを読み込めませんでした（${errorMessage(e)}）。`));
         }
-        results.push(result);
-      } catch (e) {
-        results.push(failedResult(file.name, `ファイルを読み込めませんでした（${errorMessage(e)}）。`));
+        // 画面の更新（進捗表示）のために、ときどき制御を戻す
+        if (i % 5 === 4 || i === sorted.length - 1) await new Promise((r) => setTimeout(r, 0));
       }
-      // 画面の更新（進捗表示）のために、ときどき制御を戻す
-      if (i % 5 === 4 || i === sorted.length - 1) await new Promise((r) => setTimeout(r, 0));
-    }
 
-    // 2. まとめて保存する
-    let saveFailed = false;
-    if (changed.size > 0) {
-      const total = changed.size;
-      set({ importProgress: { phase: 'save', current: 0, total, fileName: '' } });
-      try {
-        await repo.saveImportBatch([...changed.values()], newImports, (done) =>
-          set({ importProgress: { phase: 'save', current: done, total, fileName: '' } }),
-        );
-      } catch (e) {
-        saveFailed = true;
-        const msg = `保存中にエラーが発生しました（${errorMessage(e)}）。端末の空き容量を確認してください。`;
-        for (let i = 0; i < results.length; i++) if (results[i].ok) results[i] = failedResult(results[i].fileName, msg);
+      // 2. まとめて保存する
+      let saveFailed = false;
+      if (changed.size > 0) {
+        const total = changed.size;
+        set({ importProgress: { phase: 'save', current: 0, total, fileName: '' } });
+        try {
+          await repo.saveImportBatch([...changed.values()], newImports, (done) =>
+            set({ importProgress: { phase: 'save', current: done, total, fileName: '' } }),
+          );
+        } catch (e) {
+          saveFailed = true;
+          const msg = `保存中にエラーが発生しました（${errorMessage(e)}）。アプリを読み込み直してから、もう一度取り込んでください。直らないときは、端末の空き容量を確認してください。`;
+          for (let i = 0; i < results.length; i++) if (results[i].ok) results[i] = failedResult(results[i].fileName, msg);
+        }
       }
-    }
 
-    // 3. 画面のデータを更新する（保存に失敗したときはDBの内容に合わせ直す）
-    if (saveFailed) {
-      const loaded = await repo.loadAll();
-      set({ meta: loaded.meta, imports: loaded.imports, ...withExclusions(sortByDateDesc(loaded.transactions), get().rules, get().dismissed) });
-    } else if (changed.size > 0) {
-      set((s) => ({
-        meta: { ...s.meta, lastImportAt: Date.now() },
-        imports: [...s.imports, ...newImports],
-        ...withExclusions(sortByDateDesc([...byId.values()]), s.rules, s.dismissed),
-      }));
+      // 3. 画面のデータを更新する（保存に失敗したときはDBの内容に合わせ直す）
+      if (saveFailed) {
+        try {
+          const loaded = await repo.loadAll();
+          set({ meta: loaded.meta, imports: loaded.imports, ...withExclusions(sortByDateDesc(loaded.transactions), get().rules, get().dismissed) });
+        } catch {
+          // 読み直しもできないときは、画面のデータを取り込み前のままにする（結果には保存の失敗を出す。#103）
+        }
+      } else if (changed.size > 0) {
+        set((s) => ({
+          meta: { ...s.meta, lastImportAt: Date.now() },
+          imports: [...s.imports, ...newImports],
+          ...withExclusions(sortByDateDesc([...byId.values()]), s.rules, s.dismissed),
+        }));
+      }
+      // 今回の CSV にない明細（保存に失敗したときは調べない）
+      let missing: MissingReview | null = null;
+      if (!saveFailed && changed.size > 0) {
+        const spans = results.filter((r) => r.ok && r.complete && r.span).map((r) => r.span as DateSpan);
+        const stored = get().transactions;
+        const found = findMissing(stored, spans, new Set(changed.keys()));
+        if (found.length > 0) missing = { transactions: found, preselect: looksLikeDeletedInSource(found.length, countInSpans(stored, spans)) };
+      }
+      set({
+        importProgress: null,
+        importSummary: {
+          ...summarize(results),
+          newDoubleCount: countNewCandidates(get().doubleCount, candidatesBefore),
+          missing,
+        },
+      });
+    } catch (e) {
+      // 途中で何が失敗しても、進捗の画面を必ず閉じて結果に出す（閉じないと操作できなくなるため。#103）
+      const msg = `取り込みの途中でエラーが発生しました（${errorMessage(e)}）。アプリを読み込み直してから、もう一度取り込んでください。`;
+      set({ importProgress: null, importSummary: { ...summarize(files.map((f) => failedResult(f.name, msg))), newDoubleCount: 0, missing: null } });
     }
-    // 今回の CSV にない明細（保存に失敗したときは調べない）
-    let missing: MissingReview | null = null;
-    if (!saveFailed && changed.size > 0) {
-      const spans = results.filter((r) => r.ok && r.complete && r.span).map((r) => r.span as DateSpan);
-      const stored = get().transactions;
-      const found = findMissing(stored, spans, new Set(changed.keys()));
-      if (found.length > 0) missing = { transactions: found, preselect: looksLikeDeletedInSource(found.length, countInSpans(stored, spans)) };
-    }
-    set({
-      importProgress: null,
-      importSummary: {
-        ...summarize(results),
-        newDoubleCount: countNewCandidates(get().doubleCount, candidatesBefore),
-        missing,
-      },
-    });
   },
 
   closeImportSummary: () => set({ importSummary: null }),
@@ -433,7 +470,7 @@ export const useAppStore = create<AppState>((set, get) => ({
 
   deleteAll: async () => {
     await repo.deleteAllData();
-    const data = await repo.loadAll();
+    const data = await saving(repo.loadAll)();
     set({ tab: 'transactions', meta: {}, imports: [], recurringChoices: [], savedFilters: [], ...withSpecial([]), specialSettings: DEFAULT_SPECIAL_SETTINGS, filter: EMPTY_FILTER, returnTo: null, summaryYm: undefined, doubleCountSheet: null, missingReview: null, reportYm: null, ...withExclusions([], data.rules, []) });
   },
 
@@ -465,7 +502,13 @@ export const useAppStore = create<AppState>((set, get) => ({
 
     const result = await saveFile(file);
     if (result === 'cancelled') return result;
-    await repo.setMeta('lastBackupAt', now);
+    try {
+      await repo.setMeta('lastBackupAt', now);
+    } catch (e) {
+      // ファイルの書き出しはできているので、書き出しの失敗にはせず、日付を保存できなかったことだけを知らせる
+      set({ saveError: errorMessage(e) });
+      return result;
+    }
     set((s) => ({ meta: { ...s.meta, lastBackupAt: now } }));
     return result;
   },

@@ -203,8 +203,7 @@ function BulkFixed({
         <button
           type="button"
           onClick={() => {
-            void setChoices(lastBulk, null);
-            onDone(null);
+            void setChoices(lastBulk, null).then(() => onDone(null));
           }}
           className="min-h-11 shrink-0 px-2 text-sm font-bold text-accent"
         >
@@ -220,8 +219,7 @@ function BulkFixed({
         type="button"
         onClick={() => {
           const list = items.map((i) => ({ key: i.key, label: i.label }));
-          void setChoices(list, 'fixed');
-          onDone(list);
+          void setChoices(list, 'fixed').then(() => onDone(list));
         }}
         className="min-h-12 w-full rounded-xl bg-accent px-3 text-sm font-bold text-on-accent"
       >

@@ -1,4 +1,4 @@
-import { useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { useWindowVirtualizer } from '@tanstack/react-virtual';
 import { Amount } from '../../components/Amount';
 import { DownloadIcon, EyeIcon, EyeOffIcon, FilterIcon, SearchIcon, CloseIcon, MemoIcon } from '../../components/Icons';
@@ -94,6 +94,16 @@ export function TransactionsTab() {
       return it.kind === 'day' ? `d-${it.date}` : it.t.id;
     },
   });
+
+  // 条件を変えたら一覧の先頭に戻す（スクロールした位置のままだと、結果の途中が表示されるため。#104）。
+  // 「除外も表示」は、見ている明細の前後を確かめるための切り替えなので戻さない
+  const conditionKey = useMemo(() => JSON.stringify({ ...filter, showExcluded: undefined }), [filter]);
+  const prevConditionKey = useRef(conditionKey);
+  useEffect(() => {
+    if (prevConditionKey.current === conditionKey) return;
+    prevConditionKey.current = conditionKey;
+    window.scrollTo(0, 0);
+  }, [conditionKey]);
 
   const nFilters = activeFilterCount(filter);
   const excludedInView = sum.excludedCount;

@@ -6,8 +6,8 @@ import { Card } from '../../components/Page';
 import { PeriodSwipeArea } from '../../components/PeriodSwipeArea';
 import { formatYen } from '../../lib/format';
 import { change, currentYm, monthlyAverage, monthlySeries, ymRange } from '../../lib/series';
-import { monthsWithData, transactionsOfYear, transactionsOfYearMonths, yearlyTotals } from '../../lib/yearly';
-import { expenseByCategory, totals } from '../../lib/aggregate';
+import { compareWithPrevYear, formatMonthNums, monthsWithData, transactionsOfYear, yearlyTotals } from '../../lib/yearly';
+import { expenseByCategory } from '../../lib/aggregate';
 import { specialByMonth } from '../../lib/special';
 import { useActiveSpecial } from '../../hooks/useActiveSpecial';
 import { useAppStore } from '../../store/useAppStore';
@@ -28,22 +28,13 @@ export function YearReport() {
   const year = selected && years.some((y) => y.year === selected) ? selected : years[0]?.year;
   const idx = years.findIndex((y) => y.year === year);
   const cur = years[idx];
-  const prevYear = year ? String(Number(year) - 1) : '';
-  const hasPrev = years.some((y) => y.year === prevYear);
 
-  // 前年は「今年データのある月」と同じ月だけで比べる（年の途中までのデータでも公平に比較するため）
-  const { prev, ranking, partial } = useMemo(() => {
-    if (!year) return { prev: null, ranking: [], partial: false };
-    const months = monthsWithData(transactions, year);
-    const lastList = transactionsOfYearMonths(transactions, prevYear, months);
-    const lastCats = new Map(expenseByCategory(lastList, excluded).map((c) => [c.name, c.amount]));
-    const now = expenseByCategory(transactionsOfYear(transactions, year), excluded);
-    return {
-      prev: totals(lastList, excluded),
-      ranking: now.map((c) => ({ ...c, last: lastCats.get(c.name) })),
-      partial: months.size < 12,
-    };
-  }, [transactions, excluded, year, prevYear]);
+  // 前年とは、どちらの年にもデータがある月だけで比べる（途中から・途中までのデータでも公平に比べるため。#102）
+  const { cmp, ranking } = useMemo(() => {
+    if (!year) return { cmp: null, ranking: [] };
+    return { cmp: compareWithPrevYear(transactions, excluded, year), ranking: expenseByCategory(transactionsOfYear(transactions, year), excluded) };
+  }, [transactions, excluded, year]);
+  const partial = !!cmp && cmp.months.length < 12;
   const cmpLabel = partial ? '前年同期比' : '前年比';
 
   const months = useMemo(() => (year ? monthlySeries(transactions, excluded, ymRange(`${year}-01`, `${year}-12`)) : []), [transactions, excluded, year]);
@@ -145,9 +136,9 @@ export function YearReport() {
         <p className="mt-2 text-xs text-muted">
           データのある月：{cur.months}か月
           {avg.skippedCurrent && `。月平均は、途中の今月を除いた${avg.months}か月で計算しています`}
-          {partial && hasPrev && '。前年とは、データのある月と同じ月どうしで比べています（前年同期比）'}
+          {partial && `。前年とは、どちらの年にもデータのある${formatMonthNums(cmp.months)}どうしで比べています（前年同期比）`}
         </p>
-        {hasPrev && prev && (
+        {cmp && (
           <dl className="mt-3 grid grid-cols-3 gap-2 rounded-xl bg-bg p-2 text-center text-xs">
             {(['income', 'expense', 'balance'] as const).map((k) => (
               <div key={k}>
@@ -156,7 +147,7 @@ export function YearReport() {
                   <br />（{k === 'income' ? '収入' : k === 'expense' ? '支出' : '収支'}）
                 </dt>
                 <dd className="mt-0.5">
-                  <ChangeText c={change(cur[k], prev[k])} kind={k} showRatio={false} />
+                  <ChangeText c={change(cmp.cur[k], cmp.prev[k])} kind={k} showRatio={false} />
                 </dd>
               </div>
             ))}
@@ -184,9 +175,9 @@ export function YearReport() {
                     </span>
                     <span className="mt-0.5 flex justify-between text-xs text-muted">
                       <span>{cur.expense > 0 ? `${Math.round((c.amount / cur.expense) * 1000) / 10}%` : ''}・月平均 {formatYen((c.amount - (nowCats.get(c.name) ?? 0)) / (avg.months || 1))}</span>
-                      {hasPrev && (
+                      {cmp && (
                         <span>
-                          {cmpLabel} <ChangeText c={change(c.amount, c.last ?? 0)} kind="expense" showRatio={false} />
+                          {cmpLabel} <ChangeText c={change(cmp.curCats.get(c.name) ?? 0, cmp.prevCats.get(c.name) ?? 0)} kind="expense" showRatio={false} />
                         </span>
                       )}
                     </span>
