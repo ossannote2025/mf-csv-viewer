@@ -1,4 +1,5 @@
 import { useState, type ReactNode } from 'react';
+import { useDialogFocus } from './useDialogFocus';
 
 interface Props {
   open: boolean;
@@ -15,13 +16,14 @@ interface Props {
 export function ConfirmDialog({ open, title, message, confirmLabel, danger, requireText, onConfirm, onCancel }: Props) {
   const [text, setText] = useState('');
   const [busy, setBusy] = useState(false);
+  const { rootRef, titleRef } = useDialogFocus(open, busy ? undefined : onCancel);
   if (!open) return null;
   const canConfirm = !busy && (!requireText || text.trim() === requireText);
   return (
-    <div className="fixed inset-0 z-[60] flex items-center justify-center p-4" role="alertdialog" aria-modal="true" aria-label={title}>
+    <div ref={rootRef} className="fixed inset-0 z-[60] flex items-center justify-center p-4" role="alertdialog" aria-modal="true" aria-label={title}>
       <div className="absolute inset-0 bg-black/40" onClick={busy ? undefined : onCancel} />
       <div className="relative max-h-full w-full max-w-sm overflow-y-auto rounded-2xl bg-surface p-5 shadow-xl">
-        <h2 className="text-lg font-bold">{title}</h2>
+        <h2 ref={titleRef} tabIndex={-1} className="text-lg font-bold outline-none">{title}</h2>
         <div className="mt-2 text-sm leading-relaxed text-muted">{message}</div>
         {requireText && (
           <label className="mt-4 block text-sm">

@@ -179,7 +179,12 @@ export function CategoryView() {
                       onClick={() => (large ? setMiddle(selected ? null : r.name) : (setLarge(r.name), setMiddle(null)))}
                       className={`cursor-pointer active:bg-bg ${selected ? 'bg-accent-soft' : ''}`}
                     >
-                      <td className={`sticky left-0 max-w-32 truncate py-2 pr-2 pl-4 ${selected ? 'bg-accent-soft' : 'bg-surface'}`}>{r.name}</td>
+                      <td className={`sticky left-0 max-w-32 py-2 pr-2 pl-4 ${selected ? 'bg-accent-soft' : 'bg-surface'}`}>
+                        {/* キーボードと読み上げのため（#108）。押すと、行の onClick が動く */}
+                        <button type="button" aria-pressed={large ? selected : undefined} className="block w-full truncate text-left text-[length:inherit]!">
+                          {r.name}
+                        </button>
+                      </td>
                       <td className="px-2 py-2 text-right font-bold whitespace-nowrap">{formatYen(r.total)}</td>
                       {[...r.v].reverse().map((x, i) => (
                         <td key={i} className={`px-2 py-2 text-right whitespace-nowrap ${x === 0 ? 'text-muted' : ''}`}>

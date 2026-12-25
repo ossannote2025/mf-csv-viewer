@@ -101,3 +101,45 @@ test.describe('最初の画面（iPhone SE の Safari）', () => {
     await expect(page.getByText('株式会社マネーフォワードとは関係のない、個人が作った非公式ツールです。')).toBeAttached();
   });
 });
+
+/** キーボードだけで、シート・確認のダイアログ・表の行を使えること（#92・#108） */
+test('キーボードでシートと表を操作できる', async ({ page }) => {
+  await page.goto('./');
+  await page.getByRole('button', { name: 'サンプルをそのまま取り込む' }).click();
+
+  // 開いたら見出しにフォーカスが移り、Tab キーではシートの外に出ない
+  const result = page.getByRole('dialog', { name: '取り込み結果' });
+  await expect(result.getByRole('heading', { name: '取り込み結果' })).toBeFocused({ timeout: 30_000 });
+  for (const key of ['Shift+Tab', 'Tab', 'Tab', 'Tab', 'Tab', 'Tab', 'Tab', 'Shift+Tab']) {
+    await page.keyboard.press(key);
+    await expect(result.locator(':focus'), key).toHaveCount(1);
+  }
+  await page.keyboard.press('Escape');
+  await expect(result).toHaveCount(0);
+
+  // 閉じたら、開く前に押したボタンに戻る
+  await openTab(page, '設定');
+  const license = page.getByRole('button', { name: /ライセンス/ });
+  await license.focus();
+  await page.keyboard.press('Enter');
+  await expect(page.getByRole('dialog', { name: 'ライセンス' })).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(page.getByRole('dialog')).toHaveCount(0);
+  await expect(license).toBeFocused();
+
+  // 推移の月・カテゴリの項目を Enter で開ける
+  await openTab(page, '集計');
+  await openView(page, 'カテゴリ');
+  const item = page.locator('tbody tr td:first-child button').first();
+  await item.focus();
+  await page.keyboard.press('Enter');
+  await expect(page.getByRole('heading', { name: /の中項目×月$/ })).toBeVisible();
+  await item.focus();
+  await page.keyboard.press('Enter');
+  await expect(item).toHaveAttribute('aria-pressed', 'true');
+
+  await openView(page, '推移');
+  await page.getByRole('button', { name: /の集計を表示$/ }).first().focus();
+  await page.keyboard.press('Enter');
+  await expect(page.locator('header').getByRole('button', { name: '月', exact: true })).toHaveAttribute('aria-pressed', 'true');
+});
