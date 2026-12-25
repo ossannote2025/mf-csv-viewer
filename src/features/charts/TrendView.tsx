@@ -140,7 +140,12 @@ export function TrendView() {
                 }}
                 className="h-11 cursor-pointer active:bg-bg"
               >
-                <td className="py-2.5">{formatYmShort(p.ym)}</td>
+                <td className="py-2.5">
+                  {/* キーボードと読み上げのため（#108）。押すと、行の onClick が動く */}
+                  <button type="button" aria-label={`${formatYm(p.ym)}の集計を表示`} className="text-[length:inherit]!">
+                    {formatYmShort(p.ym)}
+                  </button>
+                </td>
                 <td className="py-2.5 pl-2 text-right">{formatYen(p.income)}</td>
                 <td className="py-2.5 pl-2 text-right">{formatYen(p.expense)}</td>
                 <td className="py-2.5 pl-2 text-right">

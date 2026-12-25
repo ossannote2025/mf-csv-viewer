@@ -72,6 +72,11 @@ input[type='search']::-webkit-search-decoration {
   appearance: none;
 }
 
+/* タップでシートを閉じて、開く前のボタンにフォーカスを戻したときは枠線を出さない（useDialogFocus。キーボードのときは出す） */
+[data-quiet-focus] {
+  outline: none;
+}
+
 .tabular {
   font-variant-numeric: tabular-nums;
 }
