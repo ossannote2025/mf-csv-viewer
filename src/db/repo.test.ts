@@ -224,6 +224,15 @@ describe('復元', () => {
     expect(d.transactions.find((t) => t.id === 'a')!.date).toBe('2025-08-01');
   });
 
+  it('マージ：最終バックアップ日は変えない（もとからあったデータはそのファイルに入っていないため）', async () => {
+    await saveImported([tx('old', '2024-01-01')], { fileName: 'f', importedAt: 1, rowCount: 1, added: 1, updated: 0 });
+    await restoreBackup(backup(['a']), 'merge');
+    expect((await loadAll()).meta.lastBackupAt).toBeUndefined();
+    await db.meta.put({ key: 'lastBackupAt', value: 100 });
+    await restoreBackup(backup(['a']), 'merge');
+    expect((await loadAll()).meta.lastBackupAt).toBe(100);
+  });
+
   it('マージ：同じバックアップを繰り返し復元しても、取り込み履歴は増えない', async () => {
     await saveImported([tx('old', '2024-01-01')], { fileName: 'f', importedAt: 1, rowCount: 1, added: 1, updated: 0 });
     const data = {
