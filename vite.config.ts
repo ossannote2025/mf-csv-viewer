@@ -107,6 +107,8 @@ export default defineConfig({
       },
       workbox: {
         globPatterns: ['**/*.{js,css,html,svg,png}'],
+        // リンクを共有したときのカード用の画像。アプリでは使わないので、端末に先に入れない
+        globIgnores: ['**/node_modules/**/*', 'ogp.png'],
         cleanupOutdatedCaches: true,
       },
     }),
