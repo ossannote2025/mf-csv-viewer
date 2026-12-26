@@ -116,26 +116,26 @@ describe('findRecurring', () => {
 describe('同じ名前・同じ金額の年1回（0.10.2）', () => {
   const pay = (date: string, amount: number, large: string, memo = '') =>
     tx(date, -amount, 'セブン-イレブン 支払', { memo, large, middle: 'その他', institution: '架空マネー' });
-  // 同じ店でいろいろ払っている中に、毎年5月の ¥34,500 がある（大項目は年によって違い、メモはあったりなかったり）
+  // 同じ店でいろいろ払っている中に、毎年5月の ¥30,000 がある（大項目は年によって違い、メモはあったりなかったり）
   const store = [
-    pay('2022-05-17', 34500, '税・社会保障', '自動車税'),
-    pay('2023-05-09', 34500, '自動車'),
-    pay('2024-05-31', 34500, '自動車', '自動車税'),
-    pay('2025-05-10', 34500, '教養・教育'),
-    pay('2026-05-17', 34500, '税・社会保障'),
-    pay('2025-09-27', 32500, '教養・教育', '架空保育園'),
-    pay('2026-01-01', 40000, '通信費', '架空ギフトカード'),
-    pay('2026-09-07', 39999, '教養・教育'),
-    pay('2026-10-28', 25000, '通信費'),
-    pay('2026-10-31', 25000, '通信費'),
+    pay('2022-05-10', 30000, '税・社会保障', '自動車税'),
+    pay('2023-05-15', 30000, '自動車'),
+    pay('2024-05-28', 30000, '自動車', '自動車税'),
+    pay('2025-05-12', 30000, '教養・教育'),
+    pay('2026-05-20', 30000, '税・社会保障'),
+    pay('2025-09-20', 32000, '教養・教育', '架空教室'),
+    pay('2026-01-15', 45000, '通信費', '架空ギフトカード'),
+    pay('2026-09-10', 35000, '教養・教育'),
+    pay('2026-10-05', 20000, '通信費'),
+    pay('2026-10-25', 20000, '通信費'),
   ];
 
   it('名前の候補とは別に「名前（金額）」の年1回の候補を出す。メモ・大項目には頼らない', () => {
     const items = find([latest, ...store]);
     expect(items.map((i) => [i.key, i.label, i.kind, i.count, i.yearlyAmount, i.stopped])).toEqual([
       // 名前の候補：最後に出た月（2026-10）までの12か月に出た月（1・5・9・10月）
-      ['セブンイレブン支払', 'セブン-イレブン 支払', 'regular', 4, 40000 + 34500 + 39999 + 25000 * 2, false],
-      ['セブンイレブン支払|34500', 'セブン-イレブン 支払（¥34,500）', 'yearly', 5, 34500, false],
+      ['セブンイレブン支払', 'セブン-イレブン 支払', 'regular', 4, 45000 + 30000 + 35000 + 20000 * 2, false],
+      ['セブンイレブン支払|30000', 'セブン-イレブン 支払（¥30,000）', 'yearly', 5, 30000, false],
     ]);
     expect(items[1].ids).toHaveLength(5);
   });
@@ -149,8 +149,8 @@ describe('同じ名前・同じ金額の年1回（0.10.2）', () => {
     const items = find([
       latest,
       // 金額が変わった（名前だけなら年1回なので、名前の候補として出る）
-      pay('2025-05-10', 34500, '税・社会保障'),
-      pay('2026-05-17', 36000, '税・社会保障'),
+      pay('2025-05-10', 30000, '税・社会保障'),
+      pay('2026-05-20', 36000, '税・社会保障'),
       // 同じ年に2回
       tx('2025-03-01', -5000, '架空ショップ', { large: '趣味・娯楽', middle: '本' }),
       tx('2025-12-01', -5000, '架空ショップ', { large: '趣味・娯楽', middle: '本' }),
@@ -166,11 +166,11 @@ describe('同じ名前・同じ金額の年1回（0.10.2）', () => {
 describe('年4回の税金（0.10.3）', () => {
   // 6・7・9・12月の4回払い。1期目だけ金額が違う
   const tax = (date: string, amount: number) => tx(date, -amount, '架空シ コテイシサンゼイ', { large: '税・社会保障', middle: 'その他税・社会保障', institution: '架空銀行' });
-  const years = (ys: number[]) => ys.flatMap((y) => [tax(`${y}-06-01`, 36500), tax(`${y}-07-31`, 33000), tax(`${y}-09-30`, 33000), tax(`${y}-12-25`, 33000)]);
+  const years = (ys: number[]) => ys.flatMap((y) => [tax(`${y}-06-10`, 41000), tax(`${y}-07-20`, 40000), tax(`${y}-09-20`, 40000), tax(`${y}-12-20`, 40000)]);
 
   it('いつもの最長の間隔（12月→6月の6か月）を過ぎるまでは「止まった」にしない', () => {
     const at = (ym: string) => tx(`${ym}-02`, -100, '架空コンビニ', { large: '食費' });
-    const base = [...years([2024, 2025]), tax('2026-06-01', 36500), tax('2026-07-31', 33000)];
+    const base = [...years([2024, 2025]), tax('2026-06-10', 41000), tax('2026-07-20', 40000)];
     const stoppedOf = (ts: Transaction[]) => find(ts).find((i) => i.kind === 'regular')!.stopped;
     // 7月のあと9月分がまだない11月：4か月たったが、いつもの最長（6か月）以内
     expect(stoppedOf([at('2026-11'), ...base])).toBe(false);
@@ -186,15 +186,15 @@ describe('年4回の税金（0.10.3）', () => {
   });
 
   it('名前の候補を固定費に入れたら、その名前の「（金額）」の候補は出さない。入れない・未確認なら出す', () => {
-    const items = find([latest, ...years([2024, 2025]), tax('2026-06-01', 36500), tax('2026-07-31', 33000)]);
+    const items = find([latest, ...years([2024, 2025]), tax('2026-06-10', 41000), tax('2026-07-20', 40000)]);
     expect(items.map((i) => [i.label, i.kind, i.parentKey])).toEqual([
       ['架空シ コテイシサンゼイ', 'regular', undefined],
-      ['架空シ コテイシサンゼイ（¥36,500）', 'yearly', items[0].key],
+      ['架空シ コテイシサンゼイ（¥41,000）', 'yearly', items[0].key],
     ]);
     const choice = (c: RecurringChoice['choice']): RecurringChoice[] => [{ key: items[0].key, choice: c, label: '', decidedAt: 0 }];
     const labels = (g: ReturnType<typeof groupByChoice>) => [...g.fixed.flatMap((x) => x.items), ...g.undecided, ...g.notFixed].map((i) => i.label);
     expect(labels(groupByChoice(items, choice('fixed')))).toEqual(['架空シ コテイシサンゼイ']);
-    expect(labels(groupByChoice(items, choice('notFixed')))).toEqual(['架空シ コテイシサンゼイ（¥36,500）', '架空シ コテイシサンゼイ']);
+    expect(labels(groupByChoice(items, choice('notFixed')))).toEqual(['架空シ コテイシサンゼイ（¥41,000）', '架空シ コテイシサンゼイ']);
     expect(labels(groupByChoice(items, []))).toHaveLength(2);
   });
 });
@@ -262,12 +262,12 @@ describe('特別費にした明細（0.12.1）', () => {
   });
 
   it('年1回の直近の回を特別費にしたら、金額が NaN にならない', () => {
-    const ts = ['2024-05', '2025-05', '2026-05'].map((ym, i) => tx(`${ym}-20`, -34500, '架空市 自動車税', { id: `q${i}`, large: '税・社会保障', middle: '自動車税' }));
+    const ts = ['2024-05', '2025-05', '2026-05'].map((ym, i) => tx(`${ym}-20`, -30000, '架空市 自動車税', { id: `q${i}`, large: '税・社会保障', middle: '自動車税' }));
     for (const item of findRecurring(ts, none, new Set(['q2'])).items) expect(Number.isFinite(item.monthlyCost)).toBe(true);
   });
 
   it('すべて特別費にした名前は候補に出さない。印がなければ結果は変わらない', () => {
-    const ts = ['2025-05', '2026-05'].map((ym, i) => tx(`${ym}-20`, -34500, '架空市 自動車税', { id: `y${i}`, large: '税・社会保障', middle: '自動車税' }));
+    const ts = ['2025-05', '2026-05'].map((ym, i) => tx(`${ym}-20`, -30000, '架空市 自動車税', { id: `y${i}`, large: '税・社会保障', middle: '自動車税' }));
     expect(findRecurring(ts, none, new Set()).items).toEqual(findRecurring(ts, none).items);
     expect(findRecurring(ts, none, new Set(['y0', 'y1'])).items).toEqual([]);
   });
@@ -277,7 +277,7 @@ describe('特別費にした明細（0.12.1）', () => {
     const ts = [
       ...months.map((ym, i) => tx(`${ym}-27`, -6899, '架空モバイル', { id: `m${i}`, large: '通信費', middle: '携帯電話' })),
       ...months.slice(1).map((ym, i) => tx(`${ym}-10`, -1080, '架空ミュージック', { id: `a${i}`, large: '趣味・娯楽', middle: '音楽' })),
-      ...['2024-05', '2025-05', '2026-05'].map((ym, i) => tx(`${ym}-20`, -34500, '架空市 自動車税', { id: `y${i}`, large: '税・社会保障', middle: '自動車税' })),
+      ...['2024-05', '2025-05', '2026-05'].map((ym, i) => tx(`${ym}-20`, -30000, '架空市 自動車税', { id: `y${i}`, large: '税・社会保障', middle: '自動車税' })),
     ];
     const { items } = findRecurring(ts, none);
     const labels = (list: typeof items) => list.map((i) => i.label);

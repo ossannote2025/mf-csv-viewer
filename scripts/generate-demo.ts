@@ -7,7 +7,7 @@
  * アプリの機能をひととおり試せるように、次の明細を入れている。
  * - 固定費：電気・ガス（2025年4月に請求名が変わる）・水道（2か月ごと）・携帯・ネット・サブスク（途中で値上げ・開始・停止）
  *   塾（金額が月ごとに違う）・スイミング（2か月ごと）・生命保険・自動車保険（年1回）
- *   自動車税（毎年5月、コンビニ払い ¥34,500。同じ名前でほかの支払いもある）・固定資産税（6・7・9・12月の4回払い）
+ *   自動車税（毎年5月、コンビニ払い ¥30,000。同じ名前でほかの支払いもある）・固定資産税（6・7・9・12月の4回払い）
  * - 二重計上の候補：振替になっていないカードの引き落とし（2回）、通販とカードの組（ときどき）
  * - 振替：カードの引き落とし・電子マネーのチャージ・ATM の引き出し。計算対象外：立替
  */
@@ -74,10 +74,10 @@ function monthRows(y: number, m: number, prevCardTotal: number, prevCard2Total: 
   add({ day: 27, content: '住宅ローン 架空ハウジング', amount: -98500, inst: BANK, large: '住宅', middle: 'ローン返済' });
   add({ day: 27, content: '管理費 架空レジデンス', amount: -16800, inst: BANK, large: '住宅', middle: '管理費・積立金' });
   // 固定資産税：6・7・9・12月の4回払い（1期目だけ金額が違う）
-  if (m === 6) add({ day: 30, content: '架空市 固定資産税', amount: -36500, inst: BANK, large: '税・社会保障', middle: '固定資産税' });
-  if (m === 7 || m === 9 || m === 12) add({ day: 31 > last ? last : 31, content: '架空市 固定資産税', amount: -35700, inst: BANK, large: '税・社会保障', middle: '固定資産税' });
+  if (m === 6) add({ day: 30, content: '架空市 固定資産税', amount: -41000, inst: BANK, large: '税・社会保障', middle: '固定資産税' });
+  if (m === 7 || m === 9 || m === 12) add({ day: 31 > last ? last : 31, content: '架空市 固定資産税', amount: -40000, inst: BANK, large: '税・社会保障', middle: '固定資産税' });
   // 自動車税：毎年5月にコンビニで払う。同じ名前でほかの支払いもある
-  if (m === 5) add({ day: 20, content: 'コンビニ架空 支払', amount: -34500, inst: CARD, large: '税・社会保障', middle: '自動車税' });
+  if (m === 5) add({ day: 20, content: 'コンビニ架空 支払', amount: -30000, inst: CARD, large: '税・社会保障', middle: '自動車税' });
   if (chance(0.35)) add({ content: 'コンビニ架空 支払', amount: -between(1500, 8000), inst: CARD, large: '日用品', middle: '日用品', memo: '通販の代金' });
 
   // ===== 水道・光熱費 =====

@@ -187,8 +187,8 @@ describe('同じ内容の明細', () => {
 
 describe('特別費の一覧・カレンダー・積立目安', () => {
   const list = [
-    tx({ id: 'tax24', date: '2024-05-20', content: '架空市 自動車税', amount: -34500 }),
-    tx({ id: 'tax25', date: '2025-05-21', content: '架空市 自動車税', amount: -34500 }),
+    tx({ id: 'tax24', date: '2024-05-20', content: '架空市 自動車税', amount: -30000 }),
+    tx({ id: 'tax25', date: '2025-05-21', content: '架空市 自動車税', amount: -30000 }),
     tx({ id: 'tax26', date: '2026-05-20', content: '架空市 自動車税', amount: -36000 }),
     tx({ id: 'car23', date: '2023-09-10', content: '架空自動車 車検', amount: -120000 }),
     tx({ id: 'car25', date: '2025-09-14', content: '架空自動車 車検', amount: -128400 }),
@@ -205,8 +205,8 @@ describe('特別費の一覧・カレンダー・積立目安', () => {
     const years = specialByYear(items);
     expect(years.map((y) => [y.year, y.total, y.items.length])).toEqual([
       ['2026', 204000, 2],
-      ['2025', 162900, 2],
-      ['2024', 34500, 1],
+      ['2025', 158400, 2],
+      ['2024', 30000, 1],
       ['2023', 120000, 1],
     ]);
     expect(years[0].items.map((t) => t.id)).toEqual(['fridge', 'tax26']);
@@ -231,7 +231,7 @@ describe('特別費の一覧・カレンダー・積立目安', () => {
     const r = monthlyReserve(items, 3, '2023-01', '2026-10');
     expect(r).toMatchObject({ fromYm: '2023-11', toYm: '2026-10', months: 36 });
     // 2023-09 の車検は期間外
-    expect(r?.total).toBe(34500 + 34500 + 36000 + 128400 + 168000);
+    expect(r?.total).toBe(30000 + 30000 + 36000 + 128400 + 168000);
     expect(r?.yearlyAverage).toBeCloseTo((r?.total ?? 0) / 3);
     expect(r?.monthly).toBeCloseTo((r?.total ?? 0) / 36);
   });
