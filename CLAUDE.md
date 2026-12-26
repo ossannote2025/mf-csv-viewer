@@ -104,7 +104,7 @@ npm run test:e2e    # 画面の自動テスト（ビルド後に。下を参照�
   - サンプル枠は「サンプルをそのまま取り込む」（試験管のアイコン）だけを常に出し、「CSVを保存」と説明は「ファイルから取り込む手順も試す」の折りたたみに入れる
   - **スクロールせずにサンプルのボタンが見えること**（0.18.5。note での紹介の前に。iPhone SE の Safari で見える高さ約 548px が基準。`e2e/smoke.spec.ts` で確かめている）。そのため「ホーム画面に追加」の案内は見出し＋「追加のしかた」の折りたたみ（理由と手順は中）、「CSVファイルを選ぶ」の補足は出さない（`ImportPanel` の `compact`。複数選択は入手方法の手順3に書いてある。PC のドラッグ&ドロップの案内は残す）、サンプルの説明はボタンの下。最初の画面に要素を足すときは、この位置を崩さない
   - 「PCではここにファイルをドラッグ&ドロップできます」は `(pointer: fine)` の端末だけ（`hasFinePointer`）
-- ライセンス（0.11.4。ユーザーが選択）：このアプリは MIT（`LICENSE`。著作権者の表記は `ossannote2025`）。公開版は依存ライブラリを同梱して配るので、それぞれのライセンス文も添える
+- ライセンス（0.11.4。ユーザーが選択）：このアプリは MIT（`LICENSE`。著作権者の表記は `ossannote`）。公開版は依存ライブラリを同梱して配るので、それぞれのライセンス文も添える
   - `scripts/thirdPartyLicenses.ts` が `package-lock.json` の本番用パッケージ（＋ビルド結果に入る開発用の `BUNDLED_DEV_PACKAGES`：Workbox・Tailwind CSS）の LICENSE ファイルを集める。`vite.config.ts` の `licensesPlugin` が `virtual:third-party-licenses`（設定タブ →「ライセンス」、`LicenseSheet.tsx` から遅延読み込み）と `dist/THIRD_PARTY_LICENSES.txt` を作る
   - ビルドに入ったライブラリが一覧から漏れているとビルドが失敗する。依存を足して失敗したら、そのパッケージの LICENSE があるか、ビルド結果に入る開発用なら `BUNDLED_DEV_PACKAGES` に足す
 - 特別費（0.12.0。`src/lib/special.ts`、画面は `src/features/special/`。見直しタブの「特別費」。0.14.0 までは集計タブにあった）：ユーザーと相談して決定

@@ -5,7 +5,7 @@ iPhone の Safari で開き、ホーム画面に追加して使います。イ�
 
 > 株式会社マネーフォワードとは関係のない、個人が作った**非公式**ツールです。
 
-公開URL: https://ossannote2025.github.io/mf-csv-viewer/
+公開URL: https://ossannote.github.io/mf-csv-viewer/
 
 ## できること
 

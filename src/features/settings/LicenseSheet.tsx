@@ -4,7 +4,7 @@ import { UNOFFICIAL_NOTE } from '../../lib/appInfo';
 
 type Licenses = typeof import('virtual:third-party-licenses');
 
-const REPO_URL = 'https://github.com/ossannote2025/mf-csv-viewer';
+const REPO_URL = 'https://github.com/ossannote/mf-csv-viewer';
 
 /** ライセンス（このアプリの MIT と、同梱ライブラリのライセンス文）。一覧は開いたときに読む */
 export function LicenseSheet({ open, onClose }: { open: boolean; onClose: () => void }) {
