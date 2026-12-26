@@ -1,0 +1,35 @@
+# PR の説明に、氏名の入る「Requested by …」の行やメールアドレスが載っていないかを確かめる。
+# 公開リポジトリなので、見つけた文字そのものは記録に出さない（Actions の記録も誰でも見られるため）。
+# 公開を止めることはできない。失敗したら、説明文から消したうえで、編集履歴の古い版も削除する。
+name: PR の個人情報チェック
+
+on:
+  pull_request:
+    types: [opened, edited, reopened, synchronize]
+
+permissions: {}
+
+jobs:
+  check:
+    # Dependabot の説明には、依存ライブラリの更新内容（第三者の名前やアドレス）が入るため対象にしない
+    if: github.event.pull_request.user.login != 'dependabot[bot]'
+    runs-on: ubuntu-latest
+    steps:
+      - name: タイトルと説明を確かめる
+        env:
+          PR_TITLE: ${{ github.event.pull_request.title }}
+          PR_BODY: ${{ github.event.pull_request.body }}
+        run: |
+          text=$(printf '%s\n%s\n' "$PR_TITLE" "$PR_BODY")
+          bad=0
+          if grep -qiE '^[[:space:]>*_]*Requested by[[:space:]:]' <<< "$text"; then
+            echo '::error::PR の説明に「Requested by」の行があります。氏名が公開されるので消してください（編集履歴の古い版も削除）'
+            bad=1
+          fi
+          # noreply のアドレスと git@github.com は個人のものではないので除く
+          if grep -oE '[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}' <<< "$text" | grep -qviE '^(noreply@|git@github\.com$)|@users\.noreply\.github\.com$'; then
+            echo '::error::PR のタイトルか説明にメールアドレスがあります。消してください（編集履歴の古い版も削除）'
+            bad=1
+          fi
+          [ "$bad" = 0 ] && echo 'OK: 氏名の行・メールアドレスはありません'
+          exit "$bad"

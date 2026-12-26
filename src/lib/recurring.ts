@@ -34,7 +34,7 @@ export interface RecurringPoint {
 export interface RecurringItem {
   /** 名前（`groupKey`。同じ金額の年1回は「名前|金額」）。固定費かどうかの選択はこのキーで保存する */
   key: string;
-  /** 直近の明細の内容（同じ金額の年1回は「内容（¥34,500）」） */
+  /** 直近の明細の内容（同じ金額の年1回は「内容（¥30,000）」） */
   label: string;
   /** 直近の明細の支払い元・大項目 */
   institution: string;
@@ -134,7 +134,7 @@ function toItem(key: string, txs: Transaction[], latestYm: string, labelSuffix =
 
 /**
  * 同じ名前・まったく同じ金額の年1回の支払い（0.10.2。ユーザーと相談して決定）。
- * 「セブン-イレブン 支払」のように1つの名前でいろいろ払っていても、毎年5月の ¥34,500（自動車税）を別の候補として見つけるため。
+ * 「セブン-イレブン 支払」のように1つの名前でいろいろ払っていても、毎年5月の ¥30,000（自動車税）を別の候補として見つけるため。
  * 名前の候補がすでに年1回のときは、同じものが2つ出ないように使わない。毎月同じ金額のものは年1回にならないので出ない
  */
 function sameAmountYearly(key: string, txs: Transaction[], latestYm: string): RecurringItem[] {
